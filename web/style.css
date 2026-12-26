@@ -54,3 +54,21 @@ nav #add-toggle { flex: 0 0 54px; min-height: 54px; padding: 0; border-radius: 2
 #session button { font-size: 14px; color: var(--accent); }
 #login { background: var(--accent); color: #fff !important; font-weight: 700; }
 #session-message { flex-basis: 100%; margin: 0; text-align: center; color: var(--mute); }
+
+/* Urgent cards are red; the grip drags, "!" toggles. */
+#main.urgent-card { background: #c22a2a; box-shadow: 0 14px 30px rgba(194,42,42,.28); }
+#main.urgent-card small { color: #ffe1e1; }
+#main.urgent-card .urgent-label { color: #fff; }
+#main.urgent-card .task-actions button { color: #8e1717; }
+.card li.urgent-card { background: #fde6e6; margin: 0 -14px; padding: 6px 14px; }
+#urgent li:first-child { border-radius: 18px 18px 0 0; }
+#urgent li:last-child { border-radius: 0 0 18px 18px; }
+#urgent li:only-child { border-radius: 18px; }
+.card-tools { display: flex; gap: 8px; margin-top: 8px; }
+.card-tools .urgent-toggle { flex: 1; background: rgba(255,255,255,.16); color: #fff; }
+.card li .urgent-toggle { width: 36px; min-width: 36px; min-height: 36px; padding: 0; border-radius: 50%; background: var(--bg); color: var(--mute); font-weight: 800; }
+.card li .urgent-toggle[aria-pressed="true"] { background: #c22a2a; color: #fff; }
+.grip { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; flex-shrink: 0; width: 36px; min-width: 36px; padding: 0; background: none; color: #9aa1b5; font-size: 22px; cursor: grab; }
+#main .grip { width: 52px; background: rgba(255,255,255,.16); color: #fff; }
+.task-text .chat-link { min-height: 30px; margin-top: 4px; padding: 0 10px; }
+.dragging { opacity: .75; }

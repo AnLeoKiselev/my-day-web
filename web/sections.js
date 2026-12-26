@@ -16,6 +16,9 @@
     return words.some(word => workWord.test(word)) ? 'work' : 'personal';
   }
   function urgency(task, today) {
+    // The owner's own choice wins over the date.
+    if (task.urgent === 'Нет') return '';
+    if (task.urgent === 'Да') return task.due && task.due < today ? 'Просрочено' : 'Вручную';
     if (task.due && task.due <= today) {
       return task.due < today ? 'Просрочено' : 'Срок сегодня';
     }
@@ -24,7 +27,7 @@
   function splitUrgent(tasks, review, today) {
     const urgent = [...tasks, ...review].filter(task => urgency(task, today));
     const urgentSet = new Set(urgent);
-    urgent.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+    urgent.sort((a, b) => (a.order || 1e9) - (b.order || 1e9) || (a.due || '9999').localeCompare(b.due || '9999'));
     return {
       urgent,
       tasks: tasks.filter(task => !urgentSet.has(task)),
@@ -39,7 +42,18 @@
       events: data.events.filter(event => eventTab(event) === activeTab)
     };
   }
-  const api = { taskTab, eventTab, forTab, urgency, splitUrgent };
+  // Where a card lands decides its urgency. zone: true among red cards, false among the others,
+  // null for the very top, where it turns red only if the card below it is red.
+  function arrangement(cards, id, zone) {
+    const at = cards.findIndex(card => card.id === id);
+    const urgent = zone === null ? cards[at].urgent || !!cards[at + 1]?.urgent : zone;
+    const next = cards.map(card => (card.id === id ? { id, urgent } : card));
+    return {
+      urgent: next.filter(card => card.urgent).map(card => card.id),
+      other: next.filter(card => !card.urgent).map(card => card.id)
+    };
+  }
+  const api = { taskTab, eventTab, forTab, urgency, splitUrgent, arrangement };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MyDaySections = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

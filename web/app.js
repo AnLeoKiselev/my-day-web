@@ -39,6 +39,94 @@
     actions.append(doneButton(task), chatLink(task));
     return actions;
   }
+  let canArrange = false, cards = [];
+  function save(order) {
+    if (busy || !session.active()) { if (latest) render(latest); return; }
+    mutate('arrange', order).then(render).catch(e => { if (latest) render(latest); fail(e); });
+  }
+  function toggleUrgent(id) {
+    const urgent = cards.filter(c => c.urgent && c.id !== id).map(c => c.id);
+    const other = cards.filter(c => !c.urgent && c.id !== id).map(c => c.id);
+    const wasUrgent = cards.some(c => c.id === id && c.urgent);
+    (wasUrgent ? other : urgent).unshift(id);
+    save({ urgent, other });
+  }
+  function urgentButton(task, isUrgent, text) {
+    const button = el('button', text ? (isUrgent ? 'Не срочно' : 'Срочно') : '!');
+    button.type = 'button';
+    button.className = 'urgent-toggle';
+    button.setAttribute('aria-pressed', String(isUrgent));
+    button.setAttribute('aria-label', (isUrgent ? 'Убрать срочность: ' : 'Сделать срочной: ') + task.title);
+    button.onclick = () => toggleUrgent(task.id);
+    return button;
+  }
+  function handle(task) {
+    const grip = el('button', '≡');
+    grip.type = 'button';
+    grip.className = 'grip';
+    grip.setAttribute('aria-label', 'Перетащить: ' + task.title);
+    grip.onpointerdown = e => startDrag(e, grip.closest('[data-id]'));
+    return grip;
+  }
+  // The card follows the finger by moving through the lists; the order is saved on release.
+  function startDrag(start, item) {
+    if (busy || !session.active()) return;
+    start.preventDefault();
+    const id = item.dataset.id;
+    const main = document.getElementById('main');
+    // The top card stays where it is; a small stand-in row is dragged instead of it.
+    if (item === main) {
+      item = el('li', main.querySelector('strong').textContent);
+      item.className = 'row';
+      item.dataset.id = id;
+      document.getElementById('urgent').prepend(item);
+      document.getElementById('urgent').hidden = false;
+    }
+    item.classList.add('dragging');
+    let y = start.clientY, moved = false;
+    const others = () => [...document.querySelectorAll('#main[data-id], #urgent [data-id], #tasks [data-id]')]
+      .filter(n => n !== item && n.dataset.id !== id);
+    const place = () => {
+      const all = others();
+      const tasks = document.getElementById('tasks');
+      const next = all.find(n => { const r = n.getBoundingClientRect(); return y < r.top + r.height / 2; });
+      let list, ref;
+      if (next === main) { list = document.getElementById('urgent'); ref = list.firstChild; }
+      // Anything at the level of the ordinary list is ordinary, even when that list is empty.
+      else if (y >= tasks.getBoundingClientRect().top) { list = tasks; ref = next && next.parentNode === tasks ? next : null; }
+      else if (next && next.parentNode !== tasks) { list = next.parentNode; ref = next; }
+      else { list = document.getElementById('urgent'); ref = null; }
+      list.hidden = false;
+      if (ref !== item && !(item.parentNode === list && item.nextSibling === ref)) { list.insertBefore(item, ref); moved = true; }
+      item.dataset.top = next === main ? '1' : '';
+    };
+    const move = e => { y = e.clientY; place(); };
+    const scroll = setInterval(() => {
+      if (y < 80) { window.scrollBy(0, -12); place(); }
+      else if (y > window.innerHeight - 130) { window.scrollBy(0, 12); place(); }
+    }, 16);
+    const end = e => {
+      clearInterval(scroll);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      item.classList.remove('dragging');
+      if (e.type === 'pointercancel' || !moved) { if (latest) render(latest); return; }
+      const top = item.dataset.top === '1';
+      const ids = cards.map(c => c.id).filter(x => x !== id);
+      const rows = [...document.querySelectorAll('#urgent [data-id], #tasks [data-id]')].filter(n => n === item || n.dataset.id !== id);
+      const after = rows[rows.indexOf(item) + 1];
+      // With no row below, the card goes to the end of its own group.
+      const zone = top ? null : item.parentNode.id === 'urgent';
+      let at = top ? 0 : after ? ids.indexOf(after.dataset.id) : ids.length;
+      if (at < 0) at = ids.length;
+      ids.splice(at, 0, id);
+      save(MyDaySections.arrangement(ids.map(x => cards.find(c => c.id === x)), id, zone));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
   function checkButton(task) {
     const button = doneButton(task);
     button.textContent = '';
@@ -55,7 +143,12 @@
       if (t.status === 'Требует сверки') text.append(el('small', 'Требует сверки'));
     }
     text.append(el('div', t.title), details(t));
-    li.append(checkButton(t), text, chatLink(t));
+    li.append(checkButton(t), text);
+    if (canArrange) {
+      text.append(chatLink(t));
+      li.append(urgentButton(t, !!today, false));
+      if (t.status !== 'Требует сверки') { li.dataset.id = t.id; li.append(handle(t)); }
+    } else li.append(chatLink(t));
     return li;
   }
   function event(e) {
@@ -85,14 +178,26 @@
     const {urgent, tasks, review} = MyDaySections.splitUrgent(visible.tasks, visible.review, data.date);
     const main = document.getElementById('main');
     const urgentFirst = urgent.shift();
+    canArrange = data.canArrange === true;
+    // Every card that can change places, in the order it is shown.
+    cards = [...(urgentFirst ? [urgentFirst] : []), ...urgent, ...tasks]
+      .map(t => ({ id: t.id, urgent: !!MyDaySections.urgency(t, data.date) }));
     const first = urgentFirst || tasks.shift() || review.shift();
     main.hidden = !first;
     main.classList.toggle('urgent-card', !!urgentFirst);
+    delete main.dataset.id;
     if (first) {
       const heading = urgentFirst ? urgentLabel(first, data.date) : el('small', 'Главное дело');
       main.replaceChildren(heading);
       if (first.status === 'Требует сверки') main.append(el('small', 'Требует сверки'));
       main.append(el('strong', first.title), details(first), taskActions(first));
+      if (canArrange) {
+        const tools = el('div');
+        tools.className = 'card-tools';
+        tools.append(urgentButton(first, !!urgentFirst, true));
+        if (first.status !== 'Требует сверки') { main.dataset.id = first.id; tools.append(handle(first)); }
+        main.append(tools);
+      }
     }
     const urgentList = document.getElementById('urgent');
     urgentList.hidden = urgent.length === 0;

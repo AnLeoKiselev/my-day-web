@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const SCOPES = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/calendar.readonly'];
-  const METHODS = new Set(['getToday', 'markDone', 'addTask']);
+  const METHODS = new Set(['getToday', 'markDone', 'addTask', 'arrange']);
   function configured(c) {
     return !!c && /^[\w.-]+\.apps\.googleusercontent\.com$/.test(c.clientId) && /^[A-Za-z0-9_-]{20,}$/.test(c.deploymentId);
   }
