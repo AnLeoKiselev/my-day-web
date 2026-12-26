@@ -359,7 +359,7 @@
           load();
         } catch (e) { clearScreen(e.message); }
       };
-      try { client.requestAccessToken({ prompt: 'select_account' }); }
+      try { client.requestAccessToken({ prompt: '' }); }
       catch (e) { clearScreen('Вход недоступен. Попробуйте ещё раз.'); }
     };
   }
