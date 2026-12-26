@@ -27,9 +27,8 @@
     li.append(el('b', e.time), el('span', e.title));
     return li;
   }
-  const WORK = ['Работа', 'Поиск'];
   let tab = 'personal', latest = null;
-  try { tab = localStorage.getItem('tab') || tab; } catch (e) {}
+  try { tab = localStorage.getItem('tab') === 'work' ? 'work' : 'personal'; } catch (e) {}
   function mark() {
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
   }
@@ -43,10 +42,9 @@
   function render(data) {
     if (!session.active()) return;
     latest = data;
-    const mine = t => WORK.includes(t.section) === (tab === 'work');
     state.textContent = new Date(data.date + 'T12:00:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
     // Until tasks are reconciled, the first one to check stands in as the main one.
-    const tasks = data.tasks.filter(mine), review = data.review.filter(mine);
+    const {tasks, review, events} = MyDaySections.forTab(data, tab);
     const main = document.getElementById('main');
     const first = tasks.length ? tasks.shift() : review.shift();
     main.hidden = !first;
@@ -55,7 +53,7 @@
         el('small', first.status === 'Требует сверки' ? 'Главное дело · проверьте, актуально ли' : 'Главное дело'),
         el('strong', first.title), details(first), doneButton(first));
     }
-    list('events', data.events, event);
+    list('events', events, event);
     list('tasks', tasks, row);
     list('review', review, row);
   }
@@ -73,7 +71,7 @@
     // Random request key avoids collision with agent-generated numbered T-IDs.
     requestId = 'T-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
     addPanel.reset();
-    addSection.value = tab === 'work' ? 'Поиск' : 'Личное';
+    addSection.value = tab === 'work' ? 'Работа' : 'Личное';
     addMessage.textContent = '';
     addPanel.hidden = false;
     addToggle.setAttribute('aria-expanded', 'true');
@@ -99,7 +97,7 @@
     addMessage.textContent = 'Сохраняем…';
     mutate("addTask", task).then(data => {
       setSaving(false);
-      tab = WORK.includes(task.section) ? 'work' : 'personal';
+      tab = MyDaySections.taskTab(task);
       try { localStorage.setItem('tab', tab); } catch (e) {}
       mark();
       hideAdd();

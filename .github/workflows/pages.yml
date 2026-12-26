@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: node --test test/web-api.test.js
+      - run: node --test test/*.test.js
       - run: |
           mkdir -p dist
-          cp web/index.html web/style.css web/app.js web/api.js web/config.js web/manifest.webmanifest dist/
+          cp web/index.html web/style.css web/app.js web/sections.js web/api.js web/config.js web/manifest.webmanifest dist/
           base64 -d assets/icon-192.png.b64 > dist/icon-192.png
           base64 -d assets/icon-512.png.b64 > dist/icon-512.png
           touch dist/.nojekyll
