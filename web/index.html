@@ -6,19 +6,17 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://script.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#f4f4f6">
+<meta name="theme-color" content="#eef0f6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=urgency">
+<link rel="stylesheet" href="style.css?v=air">
 <title>Мой день</title>
 </head>
 <body>
 <h1 id="welcome">Мой день</h1>
-<section id="session"><button id="login" disabled>Войти через Google</button><button id="logout" hidden>Выйти</button><button id="refresh" hidden>Обновить</button><p id="session-message" role="status">Проверяем настройки…</p></section>
 <main id="dashboard" hidden>
-<nav><button data-tab="personal">Личное</button><button data-tab="work">Работа</button></nav>
-<div class="heading"><h1>Сегодня</h1><button id="add-toggle" type="button" aria-label="Добавить задачу" aria-expanded="false" aria-controls="add-panel">+</button></div>
 <p id="state">Загрузка…</p>
+<h1 id="title">Личное</h1>
 <form id="add-panel" hidden>
   <label for="add-title">Новая задача</label>
   <textarea id="add-title" required maxlength="300" placeholder="Напишите или надиктуйте задачу"></textarea>
@@ -31,15 +29,21 @@
   <p id="add-message" role="status" aria-live="polite"></p>
 </form>
 <section id="main" hidden></section>
-<ul id="urgent" aria-label="Другие срочные задачи" hidden></ul>
-<h2>День по времени</h2><ul id="events"></ul>
-<h2>Дальше по задачам</h2><ul id="tasks"></ul>
-<h2>Требуют сверки</h2><ul id="review"></ul>
+<ul id="urgent" class="card" aria-label="Другие срочные задачи" hidden></ul>
+<h2>День по времени</h2><ul id="events" class="card"></ul>
+<h2>Дальше</h2><ul id="tasks" class="card"></ul>
+<h2>Требуют сверки</h2><ul id="review" class="card"></ul>
+<nav aria-label="Разделы">
+<button type="button" data-tab="personal">Личное</button>
+<button id="add-toggle" type="button" aria-label="Добавить задачу" aria-expanded="false" aria-controls="add-panel"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<button type="button" data-tab="work">Работа</button>
+</nav>
 </main>
+<section id="session"><button id="login" disabled>Войти через Google</button><button id="refresh" hidden>Обновить</button><button id="logout" hidden>Выйти</button><p id="session-message" role="status">Проверяем настройки…</p></section>
 <script src="config.js"></script>
 <script src="api.js"></script>
-<script src="sections.js?v=urgency"></script>
-<script src="app.js?v=urgency"></script>
+<script src="sections.js?v=air"></script>
+<script src="app.js?v=air"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>

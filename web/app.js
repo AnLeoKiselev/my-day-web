@@ -22,9 +22,7 @@
     };
     return button;
   }
-  function taskActions(task) {
-    const actions = el('div');
-    actions.className = 'task-actions';
+  function chatLink(task) {
     const chat = el('a', 'ChatGPT');
     chat.className = 'chat-link';
     chat.target = '_blank';
@@ -33,8 +31,20 @@
     const url = new URL('https://chatgpt.com/');
     url.searchParams.set('q', 'Помоги разобраться с задачей и предложи конкретный следующий шаг. Если не хватает деталей, задай уточняющий вопрос.\n\nЗадача: ' + task.title);
     chat.href = url.href;
-    actions.append(chat, doneButton(task));
+    return chat;
+  }
+  function taskActions(task) {
+    const actions = el('div');
+    actions.className = 'task-actions';
+    actions.append(doneButton(task), chatLink(task));
     return actions;
+  }
+  function checkButton(task) {
+    const button = doneButton(task);
+    button.textContent = '';
+    button.className = 'check';
+    button.setAttribute('aria-label', 'Сделано: ' + task.title);
+    return button;
   }
   function row(t, today) {
     const li = el('li'); li.className = 'row';
@@ -45,7 +55,7 @@
       if (t.status === 'Требует сверки') text.append(el('small', 'Требует сверки'));
     }
     text.append(el('div', t.title), details(t));
-    li.append(text, taskActions(t));
+    li.append(checkButton(t), text, chatLink(t));
     return li;
   }
   function event(e) {
@@ -56,9 +66,10 @@
   let tab = 'personal', latest = null;
   try { tab = localStorage.getItem('tab') === 'work' ? 'work' : 'personal'; } catch (e) {}
   function mark() {
-    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+    document.querySelectorAll('nav button[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+    document.getElementById('title').textContent = tab === 'work' ? 'Работа' : 'Личное';
   }
-  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => {
     tab = b.dataset.tab;
     try { localStorage.setItem('tab', tab); } catch (e) {}
     mark();
@@ -109,6 +120,7 @@
     addPanel.hidden = false;
     addToggle.setAttribute('aria-expanded', 'true');
     addTitle.focus();
+    addPanel.scrollIntoView({ block: 'nearest' });
   }
   function hideAdd() {
     if (saving) return;
