@@ -72,3 +72,10 @@ nav #add-toggle { flex: 0 0 54px; min-height: 54px; padding: 0; border-radius: 2
 #main .grip { width: 52px; background: rgba(255,255,255,.16); color: #fff; }
 .task-text .chat-link { min-height: 30px; margin-top: 4px; padding: 0 10px; }
 .dragging { opacity: .75; }
+
+/* Refresh sits next to the title, always in reach at the top. */
+header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+#refresh { flex-shrink: 0; width: 48px; min-width: 48px; min-height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: var(--accent); box-shadow: 0 4px 14px rgba(20,22,28,.10); }
+#refresh:disabled svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #refresh:disabled svg { animation: none; } }
