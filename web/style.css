@@ -9,7 +9,8 @@
   #state { color: var(--mute); margin: 4px 0 18px; }
   #main { background: var(--card); border-radius: 18px; padding: 18px; }
   #main strong { display: block; font-size: 22px; line-height: 1.25; margin: 6px 0; }
-  #main button { width: 100%; margin-top: 14px; background: var(--accent); color: #fff; border: 0; font-weight: 600; }
+  #main .task-actions { display: flex; margin-top: 14px; }
+  #main button { flex: 1; background: var(--accent); color: #fff; border: 0; font-weight: 600; }
   button { min-height: 44px; border-radius: 12px; font: inherit; padding: 0 14px; border: 1px solid var(--line); background: none; color: var(--accent); }
   #events li { display: flex; gap: 14px; padding: 10px 0; border-left: 2px solid var(--accent); padding-left: 12px; }
   #events li.past { opacity: .45; border-color: var(--line); }
@@ -30,6 +31,10 @@
   #add-message { margin: 8px 0 0; color: var(--mute); font-size: 13px; }
   button:disabled { opacity: .5; }
   .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+  .task-text { min-width: 0; overflow-wrap: anywhere; }
+  .task-actions { display: grid; flex-shrink: 0; gap: 6px; }
+  .chat-link { display: inline-flex; box-sizing: border-box; min-height: 44px; align-items: center; justify-content: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--accent); text-decoration: none; }
+  .chat-link:hover { text-decoration: underline; }
 
 body { box-sizing: border-box; padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(40px, env(safe-area-inset-bottom)); }
 #session { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:18px; }

@@ -16,10 +16,24 @@
     };
     return button;
   }
+  function taskActions(task) {
+    const actions = el('div');
+    actions.className = 'task-actions';
+    const chat = el('a', 'ChatGPT');
+    chat.className = 'chat-link';
+    chat.target = '_blank';
+    chat.rel = 'noopener noreferrer';
+    chat.setAttribute('aria-label', 'Спросить ChatGPT о задаче (новая вкладка)');
+    const url = new URL('https://chatgpt.com/');
+    url.searchParams.set('q', 'Помоги разобраться с задачей и предложи конкретный следующий шаг. Если не хватает деталей, задай уточняющий вопрос.\n\nЗадача: ' + task.title);
+    chat.href = url.href;
+    actions.append(chat, doneButton(task));
+    return actions;
+  }
   function row(t) {
     const li = el('li'); li.className = 'row';
-    const text = el('div', t.title); text.append(details(t));
-    li.append(text, doneButton(t));
+    const text = el('div', t.title); text.className = 'task-text'; text.append(details(t));
+    li.append(text, taskActions(t));
     return li;
   }
   function event(e) {
@@ -51,7 +65,7 @@
     if (first) {
       main.replaceChildren(
         el('small', first.status === 'Требует сверки' ? 'Главное дело · проверьте, актуально ли' : 'Главное дело'),
-        el('strong', first.title), details(first), doneButton(first));
+        el('strong', first.title), details(first), taskActions(first));
     }
     list('events', events, event);
     list('tasks', tasks, row);
