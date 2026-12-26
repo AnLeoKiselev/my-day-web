@@ -7,6 +7,12 @@
     if (!items.length) box.append(el('li', 'Пусто'));
   }
   function details(t) { return el('small', [t.section, t.due && 'срок ' + t.due.split('-').reverse().join('.'), t.next].filter(Boolean).join(' · ')); }
+  function urgentLabel(task, today) {
+    const reason = MyDaySections.urgency(task, today);
+    const label = el('small', reason === 'Вручную' ? 'Срочно' : 'Срочно · ' + reason);
+    label.className = 'urgent-label';
+    return label;
+  }
   function doneButton(t) {
     const button = el('button', 'Сделано');
     button.onclick = () => {
@@ -30,9 +36,15 @@
     actions.append(chat, doneButton(task));
     return actions;
   }
-  function row(t) {
+  function row(t, today) {
     const li = el('li'); li.className = 'row';
-    const text = el('div', t.title); text.className = 'task-text'; text.append(details(t));
+    const text = el('div'); text.className = 'task-text';
+    if (today) {
+      li.classList.add('urgent-card');
+      text.append(urgentLabel(t, today));
+      if (t.status === 'Требует сверки') text.append(el('small', 'Требует сверки'));
+    }
+    text.append(el('div', t.title), details(t));
     li.append(text, taskActions(t));
     return li;
   }
@@ -58,18 +70,25 @@
     latest = data;
     state.textContent = new Date(data.date + 'T12:00:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
     // Until tasks are reconciled, the first one to check stands in as the main one.
-    const {tasks, review, events} = MyDaySections.forTab(data, tab);
+    const visible = MyDaySections.forTab(data, tab);
+    const {urgent, tasks, review} = MyDaySections.splitUrgent(visible.tasks, visible.review, data.date);
     const main = document.getElementById('main');
-    const first = tasks.length ? tasks.shift() : review.shift();
+    const urgentFirst = urgent.shift();
+    const first = urgentFirst || tasks.shift() || review.shift();
     main.hidden = !first;
+    main.classList.toggle('urgent-card', !!urgentFirst);
     if (first) {
-      main.replaceChildren(
-        el('small', first.status === 'Требует сверки' ? 'Главное дело · проверьте, актуально ли' : 'Главное дело'),
-        el('strong', first.title), details(first), taskActions(first));
+      const heading = urgentFirst ? urgentLabel(first, data.date) : el('small', 'Главное дело');
+      main.replaceChildren(heading);
+      if (first.status === 'Требует сверки') main.append(el('small', 'Требует сверки'));
+      main.append(el('strong', first.title), details(first), taskActions(first));
     }
-    list('events', events, event);
-    list('tasks', tasks, row);
-    list('review', review, row);
+    const urgentList = document.getElementById('urgent');
+    urgentList.hidden = urgent.length === 0;
+    urgentList.replaceChildren(...urgent.map(task => row(task, data.date)));
+    list('events', visible.events, event);
+    list('tasks', tasks, task => row(task));
+    list('review', review, task => row(task));
   }
   const addPanel = document.getElementById('add-panel');
   const addToggle = document.getElementById('add-toggle');
@@ -146,7 +165,7 @@
     addToggle.setAttribute('aria-expanded', 'false');
     addMessage.textContent = '';
     requestId = '';
-    ['main', 'events', 'tasks', 'review'].forEach(id => document.getElementById(id).replaceChildren());
+    ['main', 'urgent', 'events', 'tasks', 'review'].forEach(id => document.getElementById(id).replaceChildren());
     state.textContent = 'Загрузка…';
     sessionMessage.textContent = message;
   }

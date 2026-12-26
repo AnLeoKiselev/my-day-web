@@ -48,3 +48,19 @@ test('switching tabs partitions main, next, review and time blocks without overl
   assert.equal(data.tasks.length, 3);
   assert.deepEqual(forTab(data, 'work').tasks.map(t=>t.id), ['w1','w2']);
 });
+
+test('urgent work and review items appear once, before ordinary tasks', () => {
+  const {splitUrgent, urgency} = require('../web/sections');
+  const today = '2026-12-26';
+  const ordinary = {title:'Важный проект', priority:'Высокий', due:'2026-12-28'};
+  const todayTask = {title:'Сегодня', due:today};
+  const overdue = {title:'Сверить срок', due:'2026-12-25', status:'Требует сверки'};
+  const manual = {title:'[Срочно] Позвонить'};
+  const data = splitUrgent([ordinary, todayTask, manual], [overdue], today);
+  assert.deepEqual(data, {urgent:[overdue, todayTask, manual], tasks:[ordinary], review:[]});
+  assert.equal(urgency(overdue, today), 'Просрочено');
+  assert.equal(urgency(todayTask, today), 'Срок сегодня');
+  assert.equal(urgency(manual, today), 'Вручную');
+  assert.equal(urgency({title:' Срочно: проверить'}, today), 'Вручную');
+  assert.equal(urgency(ordinary, today), '');
+});

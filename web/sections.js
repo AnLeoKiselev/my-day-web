@@ -15,6 +15,22 @@
     const workWord = /^(?:собеседован\p{L}*|интервью|рекрутер\p{L}*|рекрутинг\p{L}*|ваканси\p{L}*|работодатель\p{L}*|рабоч(?:ая|ее|ий|ие|ую)|резюме|портфолио|нетворкинг\p{L}*|interview\p{L}*|recruit\p{L}*|hiring|job|work|business|standup|sprint|cv|linkedin)$/u;
     return words.some(word => workWord.test(word)) ? 'work' : 'personal';
   }
+  function urgency(task, today) {
+    if (task.due && task.due <= today) {
+      return task.due < today ? 'Просрочено' : 'Срок сегодня';
+    }
+    return /^(?:срочно\s*:|\[срочно\])/iu.test(task.title.trim()) ? 'Вручную' : '';
+  }
+  function splitUrgent(tasks, review, today) {
+    const urgent = [...tasks, ...review].filter(task => urgency(task, today));
+    const urgentSet = new Set(urgent);
+    urgent.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+    return {
+      urgent,
+      tasks: tasks.filter(task => !urgentSet.has(task)),
+      review: review.filter(task => !urgentSet.has(task))
+    };
+  }
   function forTab(data, tab) {
     const activeTab = tab === 'work' ? 'work' : 'personal';
     return {
@@ -23,7 +39,7 @@
       events: data.events.filter(event => eventTab(event) === activeTab)
     };
   }
-  const api = { taskTab, eventTab, forTab };
+  const api = { taskTab, eventTab, forTab, urgency, splitUrgent };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MyDaySections = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
