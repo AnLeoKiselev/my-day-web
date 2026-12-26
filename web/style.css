@@ -1,0 +1,38 @@
+
+  :root { color-scheme: light dark; --bg:#f4f4f6; --card:#fff; --text:#17171a; --mute:#6b6b73; --line:#e2e2e7; --accent:#2457d6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111113; --card:#1c1c20; --text:#f2f2f4; --mute:#9a9aa3; --line:#303036; --accent:#6f9bff; } }
+  body { font: 16px/1.35 -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 560px; padding: 20px 16px 40px; background: var(--bg); color: var(--text); }
+  h1 { font-size: 28px; margin: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin: 26px 0 8px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  small { display: block; color: var(--mute); font-size: 13px; margin-top: 2px; }
+  #state { color: var(--mute); margin: 4px 0 18px; }
+  #main { background: var(--card); border-radius: 18px; padding: 18px; }
+  #main strong { display: block; font-size: 22px; line-height: 1.25; margin: 6px 0; }
+  #main button { width: 100%; margin-top: 14px; background: var(--accent); color: #fff; border: 0; font-weight: 600; }
+  button { min-height: 44px; border-radius: 12px; font: inherit; padding: 0 14px; border: 1px solid var(--line); background: none; color: var(--accent); }
+  #events li { display: flex; gap: 14px; padding: 10px 0; border-left: 2px solid var(--accent); padding-left: 12px; }
+  #events li.past { opacity: .45; border-color: var(--line); }
+  #events b { min-width: 52px; font-variant-numeric: tabular-nums; }
+  nav { display: flex; gap: 4px; background: var(--line); border-radius: 14px; padding: 4px; margin-bottom: 18px; }
+  nav button { flex: 1; border: 0; color: var(--text); }
+  nav button[aria-pressed="true"] { background: var(--card); font-weight: 600; }
+  .heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #add-toggle { min-width: 46px; font-size: 26px; font-weight: 500; background: var(--card); }
+  #add-panel { margin: 0 0 18px; padding: 16px; background: var(--card); border-radius: 18px; }
+  #add-panel[hidden] { display: none; }
+  #add-panel label { display: block; font-size: 13px; color: var(--mute); margin: 12px 0 5px; }
+  #add-panel textarea, #add-panel select, #add-panel input { box-sizing: border-box; width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; padding: 10px; }
+  #add-panel textarea { min-height: 86px; resize: vertical; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; }
+  #add-save { flex: 1; background: var(--accent); color: #fff; font-weight: 600; border: 0; }
+  #add-message { margin: 8px 0 0; color: var(--mute); font-size: 13px; }
+  button:disabled { opacity: .5; }
+  .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+
+body { box-sizing: border-box; padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(40px, env(safe-area-inset-bottom)); }
+#session { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:18px; }
+#session button:first-child { background:var(--accent); color:#fff; border:0; }
+#session-message { flex-basis:100%; margin:0; color:var(--mute); }
+[hidden] { display:none !important; }

@@ -1,0 +1,205 @@
+
+  const state = document.getElementById('state');
+  function el(tag, text) { const n = document.createElement(tag); if (text) n.textContent = text; return n; }
+  function list(id, items, build) {
+    const box = document.getElementById(id);
+    box.replaceChildren(...items.map(build));
+    if (!items.length) box.append(el('li', 'Пусто'));
+  }
+  function details(t) { return el('small', [t.section, t.due && 'срок ' + t.due.split('-').reverse().join('.'), t.next].filter(Boolean).join(' · ')); }
+  function doneButton(t) {
+    const button = el('button', 'Сделано');
+    button.onclick = () => {
+      if (busy || !session.active()) return;
+      button.disabled = true;
+      mutate("markDone", t.id).then(render).catch(e => { button.disabled = false; fail(e); });
+    };
+    return button;
+  }
+  function row(t) {
+    const li = el('li'); li.className = 'row';
+    const text = el('div', t.title); text.append(details(t));
+    li.append(text, doneButton(t));
+    return li;
+  }
+  function event(e) {
+    const li = el('li'); li.className = e.past ? 'past' : '';
+    li.append(el('b', e.time), el('span', e.title));
+    return li;
+  }
+  const WORK = ['Работа', 'Поиск'];
+  let tab = 'personal', latest = null;
+  try { tab = localStorage.getItem('tab') || tab; } catch (e) {}
+  function mark() {
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  }
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    tab = b.dataset.tab;
+    try { localStorage.setItem('tab', tab); } catch (e) {}
+    mark();
+    if (latest) render(latest);
+  });
+  mark();
+  function render(data) {
+    if (!session.active()) return;
+    latest = data;
+    const mine = t => WORK.includes(t.section) === (tab === 'work');
+    state.textContent = new Date(data.date + 'T12:00:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    // Until tasks are reconciled, the first one to check stands in as the main one.
+    const tasks = data.tasks.filter(mine), review = data.review.filter(mine);
+    const main = document.getElementById('main');
+    const first = tasks.length ? tasks.shift() : review.shift();
+    main.hidden = !first;
+    if (first) {
+      main.replaceChildren(
+        el('small', first.status === 'Требует сверки' ? 'Главное дело · проверьте, актуально ли' : 'Главное дело'),
+        el('strong', first.title), details(first), doneButton(first));
+    }
+    list('events', data.events, event);
+    list('tasks', tasks, row);
+    list('review', review, row);
+  }
+  const addPanel = document.getElementById('add-panel');
+  const addToggle = document.getElementById('add-toggle');
+  const addTitle = document.getElementById('add-title');
+  const addSection = document.getElementById('add-section');
+  const addPriority = document.getElementById('add-priority');
+  const addDue = document.getElementById('add-due');
+  const addSave = document.getElementById('add-save');
+  const addCancel = document.getElementById('add-cancel');
+  const addMessage = document.getElementById('add-message');
+  let requestId = '', saving = false;
+  function showAdd() {
+    // Random request key avoids collision with agent-generated numbered T-IDs.
+    requestId = 'T-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+    addPanel.reset();
+    addSection.value = tab === 'work' ? 'Поиск' : 'Личное';
+    addMessage.textContent = '';
+    addPanel.hidden = false;
+    addToggle.setAttribute('aria-expanded', 'true');
+    addTitle.focus();
+  }
+  function hideAdd() {
+    if (saving) return;
+    addPanel.hidden = true;
+    addToggle.setAttribute('aria-expanded', 'false');
+    addToggle.focus();
+  }
+  addToggle.onclick = () => addPanel.hidden ? showAdd() : hideAdd();
+  addCancel.onclick = hideAdd;
+  function setSaving(value) {
+    saving = value;
+    [addSave, addCancel, addToggle, addTitle, addSection, addPriority, addDue].forEach(n => n.disabled = value);
+  }
+  addPanel.onsubmit = e => {
+    e.preventDefault();
+    if (saving || busy || !session.active() || !addTitle.value.trim()) return;
+    const task = { id: requestId, title: addTitle.value, section: addSection.value, priority: addPriority.value, due: addDue.value };
+    setSaving(true);
+    addMessage.textContent = 'Сохраняем…';
+    mutate("addTask", task).then(data => {
+      setSaving(false);
+      tab = WORK.includes(task.section) ? 'work' : 'personal';
+      try { localStorage.setItem('tab', tab); } catch (e) {}
+      mark();
+      hideAdd();
+      render(data);
+      state.textContent += ' · Задача добавлена';
+    }).catch(e => {
+      setSaving(false);
+      addMessage.textContent = (e && e.message) || 'Не удалось сохранить. Попробуйте ещё раз.';
+    });
+  };
+
+  // Tokens live only in memory. Data and tokens are never cached on disk.
+  const session = MyDayAPI.createSession(window.MY_DAY_CONFIG);
+  const dashboard = document.getElementById('dashboard');
+  const welcome = document.getElementById('welcome');
+  const login = document.getElementById('login');
+  const logout = document.getElementById('logout');
+  const refresh = document.getElementById('refresh');
+  const sessionMessage = document.getElementById('session-message');
+  let busy = false, client, flow = 0;
+  function clearScreen(message) {
+    session.clear();
+    flow++;
+    latest = null;
+    dashboard.hidden = true;
+    welcome.hidden = false;
+    logout.hidden = refresh.hidden = true;
+    login.hidden = false;
+    login.disabled = !client;
+    addPanel.reset();
+    addPanel.hidden = true;
+    addToggle.setAttribute('aria-expanded', 'false');
+    addMessage.textContent = '';
+    requestId = '';
+    ['main', 'events', 'tasks', 'review'].forEach(id => document.getElementById(id).replaceChildren());
+    state.textContent = 'Загрузка…';
+    sessionMessage.textContent = message;
+  }
+  function fail(e) {
+    if (!session.active()) clearScreen('Войдите через Google снова.');
+    else state.textContent = 'Ошибка: ' + e.message;
+  }
+  async function mutate(method, ...args) {
+    if (busy) throw new Error('Дождитесь окончания операции.');
+    busy = true;
+    refresh.disabled = logout.disabled = true;
+    try { return await session.run(method, ...args); }
+    finally { busy = false; refresh.disabled = logout.disabled = false; if (!session.active()) clearScreen('Войдите через Google снова.'); }
+  }
+  async function load() {
+    try {
+      const data = await mutate('getToday');
+      if (!session.active()) return;
+      render(data);
+      dashboard.hidden = false;
+      welcome.hidden = true;
+      sessionMessage.textContent = '';
+    } catch (e) { fail(e); if (session.active() && dashboard.hidden) sessionMessage.textContent = e.message; }
+  }
+  logout.onclick = () => { if (!busy) clearScreen('Вы вышли.'); };
+  refresh.onclick = load;
+  function initialize() {
+    if (!MyDayAPI.configured(window.MY_DAY_CONFIG)) {
+      sessionMessage.textContent = 'Подключение Google ещё не настроено. Используйте действующую версию приложения.';
+      return;
+    }
+    if (!window.google?.accounts?.oauth2) {
+      sessionMessage.textContent = 'Не удалось загрузить вход Google. Обновите страницу.';
+      return;
+    }
+    client = google.accounts.oauth2.initTokenClient({
+      client_id: window.MY_DAY_CONFIG.clientId,
+      scope: MyDayAPI.SCOPES.join(' '),
+      include_granted_scopes: false,
+      callback: () => {},
+      error_callback: () => { login.disabled = false; sessionMessage.textContent = 'Вход отменён или не удался.'; }
+    });
+    login.disabled = false;
+    sessionMessage.textContent = 'Войдите со своим аккаунтом Google.';
+    login.onclick = () => {
+      const thisFlow = ++flow;
+      login.disabled = true;
+      client.callback = response => {
+        if (thisFlow !== flow) return;
+        try {
+          session.authorize(response);
+          login.hidden = true;
+          logout.hidden = refresh.hidden = false;
+          sessionMessage.textContent = 'Загрузка задач…';
+          load();
+        } catch (e) { clearScreen(e.message); }
+      };
+      try { client.requestAccessToken({ prompt: 'select_account' }); }
+      catch (e) { clearScreen('Вход недоступен. Попробуйте ещё раз.'); }
+    };
+  }
+  window.addEventListener('load', initialize, { once: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && login.hidden && !session.active() && !busy) clearScreen('Войдите через Google снова.');
+  });
+  setInterval(() => {
+    if (login.hidden && !session.active() && !busy) clearScreen('Войдите через Google снова.');
+  }, 10000);

@@ -1,0 +1,41 @@
+name: Deploy static frontend
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test test/web-api.test.js
+      - run: |
+          mkdir -p dist
+          cp web/index.html web/style.css web/app.js web/api.js web/config.js web/manifest.webmanifest dist/
+          base64 -d assets/icon-192.png.b64 > dist/icon-192.png
+          base64 -d assets/icon-512.png.b64 > dist/icon-512.png
+          touch dist/.nojekyll
+          # Never publish data or backend sources, only this fixed allowlist.
+          test -z "$(grep -rlE 'BEGIN PRIVATE KEY|ya29\\.|ghp_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,}' dist --include='*.js' --include='*.html' || true)"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment

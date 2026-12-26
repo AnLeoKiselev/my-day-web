@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://script.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f4f6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Мой день</title>
+</head>
+<body>
+<h1 id="welcome">Мой день</h1>
+<section id="session"><button id="login" disabled>Войти через Google</button><button id="logout" hidden>Выйти</button><button id="refresh" hidden>Обновить</button><p id="session-message" role="status">Проверяем настройки…</p></section>
+<main id="dashboard" hidden>
+<nav><button data-tab="personal">Личное</button><button data-tab="work">Работа</button></nav>
+<div class="heading"><h1>Сегодня</h1><button id="add-toggle" type="button" aria-label="Добавить задачу" aria-expanded="false" aria-controls="add-panel">+</button></div>
+<p id="state">Загрузка…</p>
+<form id="add-panel" hidden>
+  <label for="add-title">Новая задача</label>
+  <textarea id="add-title" required maxlength="300" placeholder="Напишите или надиктуйте задачу"></textarea>
+  <div class="fields">
+    <div><label for="add-section">Раздел</label><select id="add-section"><option>Личное</option><option>Проекты</option><option>Работа</option><option>Поиск</option></select></div>
+    <div><label for="add-priority">Приоритет</label><select id="add-priority"><option>Средний</option><option>Высокий</option><option>Низкий</option></select></div>
+  </div>
+  <label for="add-due">Срок (необязательно)</label><input id="add-due" type="date">
+  <div class="actions"><button id="add-cancel" type="button">Отмена</button><button id="add-save" type="submit">Добавить</button></div>
+  <p id="add-message" role="status" aria-live="polite"></p>
+</form>
+<section id="main" hidden></section>
+<h2>День по времени</h2><ul id="events"></ul>
+<h2>Дальше по задачам</h2><ul id="tasks"></ul>
+<h2>Требуют сверки</h2><ul id="review"></ul>
+</main>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</body>
+</html>
