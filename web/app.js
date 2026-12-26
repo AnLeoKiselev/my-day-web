@@ -161,7 +161,26 @@
   }
   logout.onclick = () => { if (!busy) clearScreen('Вы вышли.'); };
   refresh.onclick = load;
-  function initialize() {
+  async function initialize() {
+    // Do not request sensitive scopes from an embedded page or a service-worker-controlled origin.
+    if (window.self !== window.top) {
+      sessionMessage.textContent = "Откройте приложение в отдельной вкладке.";
+      return;
+    }
+    try { window.opener = null; } catch (_) {}
+    if (window.location.origin !== "https://anleokiselev.github.io") {
+      sessionMessage.textContent = "Откройте официальный адрес приложения.";
+      return;
+    }
+    try {
+      if (navigator.serviceWorker && (navigator.serviceWorker.controller || await navigator.serviceWorker.getRegistration(location.href))) {
+        sessionMessage.textContent = "Обнаружен сторонний обработчик сайта. Вход заблокирован для защиты данных.";
+        return;
+      }
+    } catch (_) {
+      sessionMessage.textContent = "Не удалось проверить безопасность страницы.";
+      return;
+    }
     if (!MyDayAPI.configured(window.MY_DAY_CONFIG)) {
       sessionMessage.textContent = 'Подключение Google ещё не настроено. Используйте действующую версию приложения.';
       return;
