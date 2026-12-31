@@ -1,7 +1,7 @@
 /* Soft night palette. Change the colours here: personal first, work below. */
 :root { color-scheme: dark; --bg:#0d0f10; --card:rgba(255,255,255,.045); --text:#f1ede8; --mute:#a8a29c; --line:rgba(255,255,255,.085); --urgent:#e9a1a0;
-  --accent:#a9cbb2; --strong:#4c7560; --from:#7fae91; --to:#c4dccb; --glow:#1c2b23; --nav:#171c1a; --track:rgba(169,203,178,.14); --money:#e3b98f; --rose:#c98586; --done:#c9a98a; }
-body[data-tab="work"] { --accent:#aebfe0; --strong:#4f6596; --from:#8098c9; --to:#c8d4ee; --glow:#1b2336; --nav:#171a22; --track:rgba(174,191,224,.14); }
+  --accent:#9cd8ae; --strong:#3d8059; --from:#69bd87; --to:#b9e8c7; --glow:#173123; --nav:#171c1a; --track:rgba(156,216,174,.15); --money:#f0bc84; --rose:#d5797d; --done:#d9a87c; }
+body[data-tab="work"] { --accent:#a2bbf2; --strong:#4464ad; --from:#7093de; --to:#c2d4fb; --glow:#172445; --nav:#171a22; --track:rgba(162,187,242,.15); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { font: 16px/1.35 -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 560px; min-height: 100vh; padding: max(24px, env(safe-area-inset-top)) 20px calc(120px + env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 180px, var(--glow) 0, var(--bg) 420px) var(--bg); color: var(--text); }
