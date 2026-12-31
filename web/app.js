@@ -6,7 +6,7 @@
     box.replaceChildren(...items.map(build));
     if (!items.length) box.append(el('li', 'Пусто'));
   }
-  function details(t) { return el('small', [tab === 'work' && t.section, t.due && MyDaySections.dueText(t.due, latest.date), t.next].filter(Boolean).join(' · ')); }
+  function details(t) { return el('small', [!areaFilter && t.section, t.due && MyDaySections.dueText(t.due, latest.date), t.next].filter(Boolean).join(' · ')); }
   function urgentLabel(task, today) {
     const reason = MyDaySections.urgency(task, today);
     const label = el('small', reason === 'Вручную' ? 'Срочно' : 'Срочно · ' + reason);
@@ -156,10 +156,9 @@
     li.append(el('b', e.time), el('span', e.title));
     return li;
   }
-  let tab = 'personal', latest = null;
+  let latest = null;
   let view = 'today', period = 'day', statsData = null, areaFilter = '';
   const statsBox = document.getElementById('stats');
-  try { tab = localStorage.getItem('tab') === 'work' ? 'work' : 'personal'; } catch (e) {}
   function romeMinutes() {
     const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).split(':');
     return Number(h) * 60 + Number(m);
@@ -198,16 +197,16 @@
       chip.setAttribute('aria-label', area.name + ': ' + (area.total ? 'сделано ' + area.closed + ' из ' + area.total : 'срочного нет') + '. Показать только этот раздел');
       chip.setAttribute('aria-pressed', String(areaFilter === area.name));
       // A second tap shows the whole tab again.
-      chip.onclick = () => selectTab(MyDaySections.taskTab({ section: area.name }), areaFilter === area.name ? '' : area.name);
+      chip.onclick = () => selectArea(areaFilter === area.name ? '' : area.name);
       return chip;
     }));
   }
   let weekData = null;
   function panel() {
-    if (latest) MyDayPortal.renderPanel(document.getElementById('week'), tab, latest, weekData);
+    if (latest) MyDayPortal.renderPanel(document.getElementById('week'), areaFilter ? MyDaySections.taskTab({ section: areaFilter }) : 'all', latest, weekData);
   }
   function doneList(data) {
-    const items = MyDaySections.inArea((Array.isArray(data.done) ? data.done : []).filter(t => MyDaySections.taskTab(t) === tab), areaFilter);
+    const items = MyDaySections.inArea(Array.isArray(data.done) ? data.done : [], areaFilter);
     const box = document.getElementById('done');
     const named = items.filter(t => t.title);
     box.hidden = !named.length;
@@ -245,8 +244,8 @@
     } catch (e) { box.replaceChildren(); }
   }
   function mark() {
-    document.querySelectorAll('nav button[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
-    document.body.dataset.tab = tab;
+    // Green while «Личное» is chosen, blue otherwise.
+    document.body.dataset.tab = areaFilter === 'Личное' ? 'personal' : 'work';
     const hour = romeMinutes() / 60;
     const names = { stats: 'Статистика', calls: 'Звонки', approval: 'На подтверждение' };
     document.getElementById('title').textContent = names[view] || (hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер');
@@ -256,7 +255,6 @@
     view = name;
     document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
     ['today', 'stats', 'calls', 'approval'].forEach(v => { document.getElementById('view-' + v).hidden = v !== view; });
-    document.querySelector('nav').hidden = view !== 'today';
     mark();
     if (view === 'stats') loadStats();
   }
@@ -280,11 +278,8 @@
   }
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
   document.querySelectorAll('[data-period]').forEach(b => b.onclick = () => { period = b.dataset.period; renderStats(); });
-  document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => selectTab(b.dataset.tab));
-  function selectTab(name, only = '') {
-    tab = name;
-    areaFilter = only;
-    try { localStorage.setItem('tab', tab); } catch (e) {}
+  function selectArea(name) {
+    areaFilter = name;
     mark();
     if (latest) render(latest);
   }
@@ -298,7 +293,7 @@
     latest = data;
     state.textContent = new Date(data.date + 'T12:00:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
     // Until tasks are reconciled, the first one to check stands in as the main one.
-    const visible = MyDaySections.forTab(data, tab);
+    const visible = MyDaySections.forTab(data, 'all');
     const {urgent, tasks, review} = MyDaySections.splitUrgent(MyDaySections.inArea(visible.tasks, areaFilter), MyDaySections.inArea(visible.review, areaFilter), data.date);
     const main = document.getElementById('main');
     const urgentFirst = urgent.shift();
@@ -349,7 +344,7 @@
     // Random request key avoids collision with agent-generated numbered T-IDs.
     requestId = 'T-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
     addPanel.reset();
-    addSection.value = tab === 'work' ? 'Работа' : 'Личное';
+    addSection.value = areaFilter || 'Личное';
     addMessage.textContent = '';
     addPanel.hidden = false;
     addToggle.setAttribute('aria-expanded', 'true');
@@ -377,9 +372,7 @@
     addMessage.textContent = 'Сохраняем…';
     mutate("addTask", task).then(data => {
       setSaving(false);
-      tab = MyDaySections.taskTab(task);
       areaFilter = '';
-      try { localStorage.setItem('tab', tab); } catch (e) {}
       mark();
       hideAdd();
       render(data);

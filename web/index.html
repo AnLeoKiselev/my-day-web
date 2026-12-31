@@ -9,14 +9,14 @@
 <meta name="theme-color" content="#07100f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=v3.1">
+<link rel="stylesheet" href="style.css?v=v3.2">
 <title>Мой день</title>
 </head>
 <body>
 <h1 id="welcome">Мой день</h1>
 <main id="dashboard" hidden>
 <header>
-<div><small id="version">версия 3.1 · 31.12.2026</small><p id="state">Загрузка…</p>
+<div><small id="version">версия 3.2 · 31.12.2026</small><p id="state">Загрузка…</p>
 <h1 id="title">Мой день</h1></div>
 <div id="weather"></div>
 <button id="refresh" type="button" aria-label="Обновить экран" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.4M20 5v6h-6"/></svg></button>
@@ -49,10 +49,6 @@
 </svg>
 <div id="ring" hidden><svg id="arcs" viewBox="-20 -20 160 160" aria-hidden="true"></svg><div><b id="ring-value"></b><small id="ring-note"></small></div><div id="areas"></div></div>
 </div>
-<nav aria-label="Разделы">
-<button type="button" data-tab="personal">Личное</button>
-<button type="button" data-tab="work">Работа</button>
-</nav>
 <button id="add-toggle" type="button" aria-label="Добавить задачу" aria-expanded="false" aria-controls="add-panel"><span>Что нужно сделать?</span><b>Добавить</b></button>
 <form id="add-panel" hidden>
   <label for="add-title">Новая задача</label>
@@ -90,11 +86,11 @@
 </main>
 <section id="session"><button id="login" disabled>Войти через Google</button><button id="logout" hidden>Выйти</button><p id="session-message" role="status">Проверяем настройки…</p></section>
 <script src="config.js"></script>
-<script src="api.js?v=h67"></script>
-<script src="sections.js?v=v3.1"></script>
-<script src="report.js?v=h67"></script>
-<script src="portal.js?v=v3.1"></script>
-<script src="app.js?v=v3.1"></script>
+<script src="api.js?v=v3.2"></script>
+<script src="sections.js?v=v3.2"></script>
+<script src="report.js?v=v3.2"></script>
+<script src="portal.js?v=v3.2"></script>
+<script src="app.js?v=v3.2"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>

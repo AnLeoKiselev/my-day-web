@@ -124,12 +124,12 @@
     const days = lastDays(today.date);
     const draw = (name, values, kind, format) => { if (values.some(v => v !== null)) nodes.push(bars(name, days, values, kind, format)); };
     const number = v => (Number.isFinite(v) ? v : null);
-    if (tab === 'personal' && today.spending) {
+    if (tab !== 'work' && today.spending) {
       const m = today.spending;
       head(m.date === today.date ? 'Потрачено сегодня' : 'Потрачено ' + short(m.date), euro(m.day), 'за месяц ' + euro(m.month));
       if (stats) draw('Расходы за 7 дней', days.map(d => number(stats.spending?.[d])), 'money', euro);
     }
-    if (tab === 'work' && stats && stats.snapshots.length) {
+    if (tab !== 'personal' && stats && stats.snapshots.length) {
       const closed = days.map(d => number(stats.snapshots.find(s => s.date === d)?.newTasks));
       const known = closed.filter(v => v !== null);
       if (known.length) head('Закрыто задач за 7 дней', String(known.reduce((a, b) => a + b, 0)), known.length < 7 ? 'данные за ' + known.length + ' из 7 дн.' : 'все разделы');

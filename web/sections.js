@@ -35,6 +35,7 @@
     };
   }
   function forTab(data, tab) {
+    if (tab === 'all') return { tasks: data.tasks, review: data.review, events: data.events };
     const activeTab = tab === 'work' ? 'work' : 'personal';
     return {
       tasks: data.tasks.filter(task => taskTab(task) === activeTab),
