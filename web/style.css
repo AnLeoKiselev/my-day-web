@@ -1,6 +1,7 @@
-:root { color-scheme: dark; --bg:#060b09; --card:rgba(255,255,255,.06); --text:#eef5f2; --mute:#9aa6a2; --line:rgba(255,255,255,.09); --urgent:#ff8a8a;
-  --accent:#3ddc84; --strong:#0a7a48; --from:#19b866; --to:#8cf0a8; --glow:#06422a; --nav:#0e2117; --track:#10321f; --money:#ff8a3d; }
-body[data-tab="work"] { --bg:#07090f; --accent:#6fa8ff; --strong:#1d46c4; --from:#2f7bff; --to:#6fd6ff; --glow:#0a2d63; --nav:#111a30; --track:#132746; }
+/* Soft night palette. Change the colours here: personal first, work below. */
+:root { color-scheme: dark; --bg:#0d0f10; --card:rgba(255,255,255,.045); --text:#f1ede8; --mute:#a8a29c; --line:rgba(255,255,255,.085); --urgent:#e9a1a0;
+  --accent:#a9cbb2; --strong:#4c7560; --from:#7fae91; --to:#c4dccb; --glow:#1c2b23; --nav:#171c1a; --track:rgba(169,203,178,.14); --money:#e3b98f; --rose:#c98586; --done:#c9a98a; }
+body[data-tab="work"] { --accent:#aebfe0; --strong:#4f6596; --from:#8098c9; --to:#c8d4ee; --glow:#1b2336; --nav:#171a22; --track:rgba(174,191,224,.14); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { font: 16px/1.35 -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 560px; min-height: 100vh; padding: max(24px, env(safe-area-inset-top)) 20px calc(120px + env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 180px, var(--glow) 0, var(--bg) 420px) var(--bg); color: var(--text); }
@@ -108,16 +109,16 @@ header { display: flex; align-items: flex-start; justify-content: space-between;
 .trends { padding: 12px 14px; }
 .legend { display: flex; gap: 16px; margin: 0; font-size: 13px; }
 .key::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
-.key.open::before { background: #3987e5; }
-.key.done::before { background: #d95926; }
+.key.open::before { background: var(--accent); }
+.key.done::before { background: var(--done); }
 .chart { margin-top: 14px; }
 .chart svg { display: block; width: 100%; height: auto; margin-top: 4px; overflow: visible; }
 .chart .axis { stroke: var(--line); stroke-width: 1; }
 .chart .line { stroke-width: 2; }
-.chart .line.open { stroke: #3987e5; }
-.chart .line.done { stroke: #d95926; }
-.chart .dot.open { fill: #3987e5; }
-.chart .dot.done { fill: #d95926; }
+.chart .line.open { stroke: var(--accent); }
+.chart .line.done { stroke: var(--done); }
+.chart .dot.open { fill: var(--accent); }
+.chart .dot.done { fill: var(--done); }
 details { margin-top: 12px; font-size: 13px; overflow-x: auto; }
 summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -174,3 +175,50 @@ nav #add-toggle { min-height: 44px; width: 44px; border-radius: 12px; }
   #weather { max-width: 60px; }
   #title { font-size: 22px; }
 }
+
+/* Glass cards, a segmented hero ring and soft charts. */
+body { background: radial-gradient(ellipse 110% 380px at 50% 230px, var(--glow), transparent 100%) no-repeat, var(--bg); }
+h1, #title { font-weight: 600; letter-spacing: -.025em; }
+h2 { font-weight: 600; }
+.card, .tile, .service, #mail-approval { border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 12px 30px rgba(0,0,0,.22); }
+.summary-row { flex-direction: column; gap: 14px; }
+#ring { position: relative; flex: none; width: min(230px, 64vw); height: min(230px, 64vw); margin: 6px auto 0; }
+#ring svg { stroke-width: 8; stroke-linecap: butt; -webkit-mask: repeating-conic-gradient(from 3deg, #000 0 84deg, transparent 84deg 90deg); mask: repeating-conic-gradient(from 3deg, #000 0 84deg, transparent 84deg 90deg); }
+#ring::before { content: ""; position: absolute; inset: 9%; border-radius: 50%; box-shadow: 0 0 56px var(--glow), inset 0 0 36px var(--glow); }
+#ring-arc { stroke: var(--from); filter: none; }
+#ring-value { font-size: 52px; font-weight: 600; letter-spacing: -.04em; }
+#ring-note { max-width: 130px; font-size: 13px; }
+#tiles { flex-direction: row; gap: 10px; }
+.tile { background: var(--card); border-color: var(--line); border-radius: 18px; }
+.tile b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile.money { border-color: rgba(227,185,143,.34); background: rgba(227,185,143,.09); box-shadow: none; }
+#main { background: linear-gradient(150deg, var(--strong), var(--glow)); border: 1px solid var(--line); box-shadow: 0 14px 34px rgba(0,0,0,.28); }
+#main .task-actions button { background: var(--to); color: #14181a; }
+#main.urgent-card { background: rgba(201,133,134,.14); border-color: rgba(201,133,134,.55); }
+#main.urgent-card .urgent-label { color: var(--urgent); }
+#main.urgent-card small { color: #ecd9d7; }
+#main.urgent-card .task-actions button { color: #5c2a2c; background: #f0d3d0; }
+.card li.urgent-card { background: rgba(201,133,134,.13); }
+.card li .urgent-toggle[aria-pressed="true"] { background: var(--rose); color: #1c0f10; }
+
+#balance { padding: 14px 16px; margin-bottom: 14px; }
+#balance h2 { margin: 0 0 4px; font-size: 15px; }
+.meters li, .meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding: 9px 0; }
+.meters li { min-height: 0; }
+.meters li > span, .meter > span { min-width: 0; }
+.meters b { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.meters i { display: block; height: 100%; border-radius: 4px; }
+.meters li > i, .meter > i { grid-column: 1 / -1; display: flex; height: 8px; overflow: hidden; background: var(--track); }
+.meters i > i { flex: none; background: linear-gradient(90deg, var(--from), var(--to)); }
+.meters i > i.closed { background: var(--done); }
+
+.spend { padding: 12px 14px 8px; margin-top: 10px; }
+.spend svg { display: block; width: 100%; height: auto; margin-top: 10px; }
+.spend .slot { fill: rgba(255,255,255,.04); }
+.tick { fill: var(--mute); font-size: 11px; text-anchor: middle; }
+.from { stop-opacity: .32; stop-color: var(--accent); }
+.to { stop-opacity: 0; stop-color: var(--accent); }
+.from.done, .to.done { stop-color: var(--done); }
+.from.money { stop-color: #efd0ad; stop-opacity: 1; }
+.to.money { stop-color: var(--money); stop-opacity: .45; }
+.chart .line { stroke-width: 2.5; stroke-linecap: round; }

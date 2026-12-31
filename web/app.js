@@ -192,6 +192,25 @@
     }
     document.getElementById('tiles').replaceChildren(...tiles);
   }
+  // Open tasks of the current tab by section, plus what was closed today.
+  function balance(data) {
+    const box = document.getElementById('balance');
+    const count = items => items.filter(t => MyDaySections.taskTab(t) === tab).reduce((m, t) => m.set(t.section || 'Без раздела', (m.get(t.section || 'Без раздела') || 0) + 1), new Map());
+    const open = count(data.tasks), done = count(Array.isArray(data.done) ? data.done : []);
+    const names = [...new Set([...open.keys(), ...done.keys()])];
+    const max = Math.max(1, ...names.map(n => (open.get(n) || 0) + (done.get(n) || 0)));
+    box.hidden = !names.length;
+    box.replaceChildren(el('h2', 'Нагрузка по разделам'), ...names.map(name => {
+      const line = el('div'), track = el('i'), closed = el('i'), left = el('i');
+      line.className = 'meter';
+      closed.className = 'closed';
+      closed.style.width = (done.get(name) || 0) / max * 100 + '%';
+      left.style.width = (open.get(name) || 0) / max * 100 + '%';
+      track.append(closed, left);
+      line.append(el('span', name), el('b', 'открыто ' + (open.get(name) || 0) + (done.get(name) ? ' · сегодня +' + done.get(name) : '')), track);
+      return line;
+    }));
+  }
   // Public forecast for Trento; only the city's coordinates are sent.
   async function weather() {
     const box = document.getElementById('weather');
@@ -284,6 +303,7 @@
     urgentList.hidden = urgent.length === 0;
     urgentList.replaceChildren(...urgent.map(task => row(task, data.date)));
     stats(data, visible.events, cards.filter(c => c.urgent).length);
+    balance(data);
     list('events', visible.events, event);
     list('tasks', tasks, task => row(task));
     list('review', review, task => row(task));
@@ -367,7 +387,7 @@
     addToggle.setAttribute('aria-expanded', 'false');
     addMessage.textContent = '';
     requestId = '';
-    ['main', 'urgent', 'events', 'tasks', 'review', 'tiles', 'weather'].forEach(id => document.getElementById(id).replaceChildren());
+    ['main', 'urgent', 'events', 'tasks', 'review', 'tiles', 'balance', 'weather'].forEach(id => document.getElementById(id).replaceChildren());
     state.textContent = 'Загрузка…';
     sessionMessage.textContent = message;
   }

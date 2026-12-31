@@ -6,10 +6,10 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://script.googleapis.com https://api.open-meteo.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0b0d0e">
+<meta name="theme-color" content="#0d0f10">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=h67ui2">
+<link rel="stylesheet" href="style.css?v=soft1">
 <title>Мой день</title>
 </head>
 <body>
@@ -50,6 +50,7 @@
 </form>
 <div class="summary-row"><div id="ring" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="50"/><circle id="ring-arc" cx="60" cy="60" r="50" pathLength="100" transform="rotate(-90 60 60)"/></svg><div><b id="ring-value"></b><small id="ring-note"></small></div></div>
 <div id="tiles"></div></div>
+<section id="balance" class="card meters" aria-label="Открытые задачи по разделам" hidden></section>
 <section id="main" hidden></section>
 <ul id="urgent" class="card" aria-label="Другие срочные задачи" hidden></ul>
 <h2>День по времени</h2><ul id="events" class="card"></ul>
@@ -73,8 +74,8 @@
 <script src="api.js?v=h67"></script>
 <script src="sections.js?v=glow"></script>
 <script src="report.js?v=h67"></script>
-<script src="portal.js?v=h67"></script>
-<script src="app.js?v=h67ui2"></script>
+<script src="portal.js?v=soft1"></script>
+<script src="app.js?v=soft1"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>

@@ -39,14 +39,15 @@
     box.append(...items);
     return box;
   }
-  function pairs(list, values) {
-    const ul = el('ul', undefined, 'card');
-    ul.append(...list.map(([label, key]) => {
-      const li = el('li');
-      li.append(el('span', label), el('b', show(values[key])));
-      return li;
-    }));
-    return ul;
+  // Gradient ids must be unique inside one document.
+  let gradients = 0;
+  function fade(picture, kind) {
+    const id = 'fade' + (++gradients);
+    const defs = svg('defs', {}), g = svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+    g.append(svg('stop', { offset: '0', class: 'from ' + kind }), svg('stop', { offset: '1', class: 'to ' + kind }));
+    defs.append(g);
+    picture.append(defs);
+    return 'url(#' + id + ')';
   }
   // One panel per section, shared scale. Lines join neighbouring days only: gaps stay gaps.
   function chart(name, days, open, done, max) {
@@ -54,12 +55,17 @@
     const x = i => pad + (W - 2 * pad) * (days.length < 2 ? 0.5 : i / (days.length - 1));
     const y = v => H - pad - (H - 2 * pad) * (v / max);
     const picture = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': name + ': открытые и выполненные по дням' });
-    picture.append(svg('line', { x1: 0, x2: W, y1: H - pad, y2: H - pad, class: 'axis' }));
+    for (const part of [0, 0.5, 1]) picture.append(svg('line', { x1: 0, x2: W, y1: y(max * part), y2: y(max * part), class: 'axis' }));
     for (const [values, kind, label] of [[open, 'open', 'открыто'], [done, 'done', 'выполнено']]) {
+      const paint = fade(picture, kind);
       values.forEach((v, i) => {
         if (v === null) return;
-        if (i && values[i - 1] !== null) picture.append(svg('line', { x1: x(i - 1), y1: y(values[i - 1]), x2: x(i), y2: y(v), class: 'line ' + kind }));
-        const dot = svg('circle', { cx: x(i), cy: y(v), r: 4, class: 'dot ' + kind });
+        if (i && values[i - 1] !== null) {
+          const area = svg('polygon', { points: [[x(i - 1), H - pad], [x(i - 1), y(values[i - 1])], [x(i), y(v)], [x(i), H - pad]].join(' '), class: 'area' });
+          area.setAttribute('fill', paint);
+          picture.append(area, svg('line', { x1: x(i - 1), y1: y(values[i - 1]), x2: x(i), y2: y(v), class: 'line ' + kind }));
+        }
+        const dot = svg('circle', { cx: x(i), cy: y(v), r: days.length > 14 ? 2.5 : 4, class: 'dot ' + kind });
         const title = svg('title', {});
         title.textContent = short(days[i]) + ': ' + label + ' ' + v;
         dot.append(title);
@@ -70,6 +76,51 @@
     const last = values => show(values.filter(v => v !== null).pop());
     box.append(el('b', name), el('small', 'открыто ' + last(open) + ' · выполнено всего ' + last(done)), picture);
     return box;
+  }
+  // Rounded bars for money. A day without data gets no bar; it is not drawn as zero.
+  function spendingBars(days, values) {
+    const W = 300, H = 110, gap = days.length > 14 ? 2 : 8;
+    const max = Math.max(1, ...values.filter(v => v !== null));
+    const width = Math.min(34, (W - gap * (days.length - 1)) / days.length);
+    const left = (W - width * days.length - gap * (days.length - 1)) / 2;
+    const picture = svg('svg', { viewBox: '0 0 ' + W + ' ' + (H + 18), role: 'img', 'aria-label': 'Расходы по дням' });
+    const paint = fade(picture, 'money');
+    const step = Math.ceil(days.length / 7);
+    days.forEach((day, i) => {
+      const x = left + i * (width + gap), v = values[i];
+      picture.append(svg('rect', { x, y: 0, width, height: H, rx: Math.min(7, width / 2), class: 'slot' }));
+      if (v !== null) {
+        const h = v ? Math.max(4, H * v / max) : 2;
+        const bar = svg('rect', { x, y: H - h, width, height: h, rx: Math.min(7, width / 2, h / 2), class: 'bar' });
+        bar.setAttribute('fill', paint);
+        const title = svg('title', {});
+        title.textContent = short(day) + ': ' + euro(v);
+        bar.append(title);
+        picture.append(bar);
+      }
+      if ((days.length - 1 - i) % step === 0) {
+        const text = svg('text', { x: x + width / 2, y: H + 14, class: 'tick' });
+        text.textContent = day.slice(8);
+        picture.append(text);
+      }
+    });
+    const box = el('div', undefined, 'card spend');
+    const known = values.filter(v => v !== null).length;
+    box.append(el('small', known ? short(days[0]) + '–' + short(days[days.length - 1]) + ' · максимум за день ' + euro(max) : 'За эти дни расходы не записаны.'), picture);
+    return box;
+  }
+  // Horizontal bars share one scale inside a card.
+  function meters(list, values) {
+    const max = Math.max(1, ...list.map(([, key]) => Number(values[key]) || 0));
+    const ul = el('ul', undefined, 'card meters');
+    ul.append(...list.map(([label, key]) => {
+      const li = el('li'), track = el('i'), fill = el('i');
+      fill.style.width = (Number(values[key]) || 0) / max * 100 + '%';
+      track.append(fill);
+      li.append(el('span', label), el('b', show(values[key])), track);
+      return li;
+    }));
+    return ul;
   }
   function trends(summary) {
     const all = SECTIONS.map(([name, key]) => [name, summary.series(key + 'Open'), summary.series(key + 'Done')]);
@@ -95,7 +146,11 @@
   function renderStats(box, data, period) {
     const summary = root.MyDayReport.summarize(data, period);
     const spend = summary.spending;
-    const nodes = [el('h2', 'Расходы'), grid([tile(period === 'day' ? 'Сегодня' : period === 'week' ? 'Неделя с понедельника' : 'Месяц с 1-го', euro(spend.total), coverage(spend))])];
+    const days = period === 'day' ? Array.from({ length: 7 }, (_, i) => new Date(Date.parse(data.date) - (6 - i) * 86400000).toISOString().slice(0, 10)) : summary.days;
+    const money = tile(period === 'day' ? 'Сегодня' : period === 'week' ? 'Неделя с понедельника' : 'Месяц с 1-го', euro(spend.total), coverage(spend));
+    money.classList.add('money');
+    const nodes = [el('h2', 'Расходы'), grid([money]),
+      spendingBars(days, days.map(d => (Number.isFinite(data.spending?.[d]) ? data.spending[d] : null)))];
     const latest = summary.latest;
     if (!latest) {
       box.replaceChildren(el('p', 'Снимков статистики пока нет.', 'notice'), ...nodes);
@@ -116,9 +171,10 @@
       el('h2', 'Задачи сейчас'),
       grid([tile('Открыто (backlog)', show(v.open)), tile('Просрочено', show(v.overdue)),
         tile('Выполнено всего', show(v.done), 'из ' + show(v.total)), tile('Требуют сверки', show(v.review))]),
-      el('h2', 'Разделы'), trends(summary),
-      el('h2', 'HANDOFF по статусам'), pairs(HANDOFF, v),
-      el('h2', 'Вакансии'), pairs(FUNNEL, v),
+      el('h2', period === 'day' ? 'Разделы за 7 дней' : 'Разделы'),
+      trends(period === 'day' ? { days, series: key => days.map(d => data.snapshots.find(x => x.date === d)?.values[key] ?? null) } : summary),
+      el('h2', 'HANDOFF по статусам'), meters(HANDOFF, v),
+      el('h2', 'Вакансии'), meters(FUNNEL, v),
       el('small', 'Это отметки статусов в реестре: «собеседование отмечено» не значит, что интервью состоялось.'),
       el('h2', 'Автоматизации'), grid([tile('Активны', show(v.automations))]));
     if (latest.quality) box.append(el('p', 'О качестве данных: ' + latest.quality, 'notice'));
