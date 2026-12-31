@@ -157,7 +157,7 @@
     return li;
   }
   let latest = null;
-  let view = 'today', period = 'day', statsData = null, areaFilter = '';
+  let view = 'today', period = 'day', statsData = null, areaFilter = 'Личное';
   const statsBox = document.getElementById('stats');
   function romeMinutes() {
     const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).split(':');
@@ -499,6 +499,8 @@
   }
   window.addEventListener('load', initialize, { once: true });
   document.addEventListener('visibilitychange', () => {
+    // The app always comes back on «Личное».
+    if (document.hidden && areaFilter !== 'Личное') selectArea('Личное');
     if (!document.hidden && login.hidden && !session.active() && !busy) clearScreen('Войдите через Google снова.');
   });
   setInterval(() => {
