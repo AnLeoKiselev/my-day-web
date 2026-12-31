@@ -39,6 +39,10 @@ sub('const visible=chosen?allVehicles.filter(v=>v.number===chosen.number):allVeh
 sub('m.content.style.background=color(v.number);', 'm.content.textContent=v.number;m.content.style.color=textColor(v.number)||"#fff";m.content.style.background=color(v.number);')
 sub('source.hidden=!(ride&&rideWhy.includes("OpenStreetMap"));', 'source.hidden=!lines.length;')
 sub('≈ · © OpenStreetMap</a>', 'Линии: © OpenStreetMap</a>')
+# Collapse the OSM credit after 5 seconds; an accessible (i) link retains the licence.
+sub("#routeSource[hidden]{display:none}", "#routeSource[hidden]{display:none}#routeSource .route-credit-icon{display:none}#routeSource.compact:not([hidden]){width:26px;height:26px;box-sizing:border-box;display:grid;place-items:center;padding:0;border-radius:50%;font-size:15px}#routeSource.compact .route-credit-text{display:none}#routeSource.compact .route-credit-icon{display:inline}")
+sub("const source=$(\"routeSource\");source.hidden=!lines.length;", "const source=$(\"routeSource\"),showSource=!!lines.length;if(showSource&&source.hidden){source.hidden=false;source.classList.remove(\"compact\");clearTimeout(source.creditTimer);source.creditTimer=setTimeout(()=>source.classList.add(\"compact\"),5000)}else if(!showSource&&!source.hidden){clearTimeout(source.creditTimer);source.hidden=true;}")
+sub("title='Приблизительный путь по дорожной сети' hidden>Линии: © OpenStreetMap</a>", "title='Приблизительный путь по дорожной сети' aria-label='Источники линий: OpenStreetMap, лицензия' hidden><span class='route-credit-text'>Линии: © OpenStreetMap</span><span class='route-credit-icon' aria-hidden='true'>ⓘ</span></a>")
 # Lines in the colour of the bus route.
 sub('(ride?[["#fff",6,.85],[c,3,confirmed?.85:.65]]:', '(ride?[["#fff",9,.95],[c,5,1]]:')
 sub('await web.loadHTML(html);', 'await web.loadHTML(html,{page,data,apiKey,css:CSS});')
