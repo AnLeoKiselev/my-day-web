@@ -123,19 +123,31 @@ function networkStop(key){
   }
   if(from>=0&&byOrigin.has(from))best=from;
   if(best===undefined)return null;
-  const o=net.stops[best],meds=lineMed.get(best),list=byOrigin.get(best).filter(x=>x.ride<=meds.get(String(x.t[0]))*1.5+600);
-  const stop={id:o[0],lat:o[2],lon:o[3],name:o[1],title:place.title,rows:[],dest:[...dest].map(i=>net.stops[i][0]),anchor:place.area?{lat:place.area.lat,lng:place.area.lon}:null};
+  // Both home stops serve the goal (lines 2 and 7 leave from one, 18 from both): keep every one of them.
+  const walkTo=i=>position?mdist(position,{lat:net.stops[i][2],lng:net.stops[i][3]}):0;
+  const homes=placeSet(PLACES.home);
+  const origins_=[...byOrigin.keys()].filter(i=>i===best||(homes.has(i)&&homes.has(best))).sort((a,b)=>walkTo(a)-walkTo(b));
   const trips={},shapes={};
+  // Keep the original shape and direction-specific alternatives, without mixing distance scales.
   const lineShapes=new Map();
   for(const t of net.trips){if(!t[8]||!net.shapes[t[8]])continue;const k=norm(t[7])+"|"+String(t[2]);if(!lineShapes.has(k))lineShapes.set(k,new Set());lineShapes.get(k).add(t[8])}
-  for(const {t,a} of list){
-    const [number,service,direction,headsign,idx,secs,tripId,routeId,ownShape,seq,dist]=t;
-    const shapeId=ownShape;
-    stop.rows.push([clock3(secs[a]),String(number),service,tripId,routeId]);
-    if(trips[tripId])continue;
-    trips[tripId]={route:routeId,number:String(number),direction:direction,headsign,service,shape:shapeId||null,alternatives:[...(lineShapes.get(norm(routeId)+"|"+String(direction))||[])].filter(id=>id!==shapeId),stops:idx.map((n,i)=>({id:net.stops[n][0],name:net.stops[n][1],sequence:Array.isArray(seq)?seq[i]:Number(seq)+i,lat:net.stops[n][2],lon:net.stops[n][3],arrival:clock3(secs[i]),departure:clock3(secs[i]),distance:shapeId===ownShape&&dist?dist[i]:null}))};
-    for(const id of [shapeId,...trips[tripId].alternatives])if(id&&net.shapes[id]&&!shapes[id])shapes[id]=net.shapes[id].map((p,i)=>[p[0],p[1],i,p[2]]);
-  }
+  const made=origins_.map(origin=>{
+    const o=net.stops[origin],meds=lineMed.get(origin),list=byOrigin.get(origin).filter(x=>x.ride<=meds.get(String(x.t[0]))*1.5+600);
+    const stop={id:o[0],lat:o[2],lon:o[3],name:o[1],title:place.title,rows:[],dest:[...dest].map(i=>net.stops[i][0]),anchor:place.area?{lat:place.area.lat,lng:place.area.lon}:null};
+    for(const {t,a} of list){
+      const [number,service,direction,headsign,idx,secs,tripId,routeId,ownShape,seq,dist]=t;
+      const shapeId=ownShape;
+      stop.rows.push([clock3(secs[a]),String(number),service,tripId,routeId]);
+      if(trips[tripId])continue;
+      // A rebuilt road line replaces the operator's alternatives: those are the ones that miss stops.
+      const alternatives=String(shapeId).startsWith("road")?[]:[...(lineShapes.get(norm(routeId)+"|"+String(direction))||[])].filter(id=>id!==shapeId);
+      trips[tripId]={route:routeId,number:String(number),direction:direction,headsign,service,shape:shapeId||null,alternatives,stops:idx.map((n,i)=>({id:net.stops[n][0],name:net.stops[n][1],sequence:Array.isArray(seq)?seq[i]:Number(seq)+i,lat:net.stops[n][2],lon:net.stops[n][3],arrival:clock3(secs[i]),departure:clock3(secs[i]),distance:dist?dist[i]:null}))};
+      for(const id of [shapeId,...alternatives])if(id&&net.shapes[id]&&!shapes[id])shapes[id]=net.shapes[id].map((p,i)=>[p[0],p[1],i,p[2]]);
+    }
+    return stop;
+  });
+  const [stop,...more]=made;
+  stop.more=more;
   return {stop,geometry:{fetched:feed.fetched,trips,shapes}};
 }
 if(net){
@@ -151,7 +163,7 @@ if(net){
     switchDef=[["home","Дом"],["hockey","Хоккей"],["center","Центр"]];
     calendar=net.calendar||{};exceptions=net.exceptions||{};
     colors={};
-    for(const e of Object.values(built))for(const r of e.stop.rows){const c=net.colors?.[r[1]];if(c&&!colors[r[4]])colors[r[4]]=c}
+    for(const e of Object.values(built))for(const r of [e.stop,...(e.stop.more||[])].flatMap(x=>x.rows)){const c=net.colors?.[r[1]];if(c&&!colors[r[4]])colors[r[4]]=c}
   }
 }
 const {stop,geometry}=stops[selected];
@@ -415,8 +427,11 @@ function drawPlanned(points,c){
   lines.push(new Polyline({map,path:points,strokeColor:"#fff",strokeWeight:9,strokeOpacity:.8,clickable:false}));
   lines.push(new Polyline({map,path:points,strokeOpacity:0,clickable:false,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:c,scale:4},offset:"0",repeat:"14px"}]}));
 }
-function draw(points,c,confirmed,ride=false){for(const [strokeColor,strokeWeight,strokeOpacity] of (ride?[["#06130f",10,.9],["#12b874",6,confirmed?1:.85]]:[["#fff",6,.8],[c,3,confirmed?.75:.6]]))lines.push(new Polyline({map,path:points,strokeColor,strokeWeight,strokeOpacity,clickable:false}))}
+function draw(points,c,confirmed,ride=false){for(const [strokeColor,strokeWeight,strokeOpacity] of (ride?[["#fff",9,.95],[c,5,1]]:[["#fff",10,.95],[c,7,confirmed?1:.92]]))lines.push(new Polyline({map,path:points,strokeColor,strokeWeight,strokeOpacity,clickable:false}))}
 function clearLines(){for(const l of lines)l.setMap(null);lines=[]}
+let goal=s;
+function use(o){if(!o||s===o)return;s=o;rows=s.rows||[];routes=new Map(rows.map(r=>[norm(r[4]),String(r[1])]));numberRoutes=new Map();for(const [id,n] of routes){if(!numberRoutes.has(n))numberRoutes.set(n,[]);numberRoutes.get(n).push(id)}plannedCache={k:-1,v:[]};inferCache.clear()}
+function collect(list){const deps=[],seen=new Set(),all=new Map();for(const o of [goal,...(goal.more||[])]){use(o);const found=buses(list,true);for(const v of found){const old=all.get(v.id);if(!old||(old.hide&&!v.hide))all.set(v.id,v)}for(const x of departures(list,found.filter(v=>!v.hide))){const k=x.trip+"|"+x.day;if(seen.has(k))continue;seen.add(k);x.from=o;deps.push(x)}}deps.sort((a,b)=>a.eta-b.eta);return {deps,allVehicles:[...all.values()]}}
 function departureKey(x){return x.key||[x.trip,x.day,x.plan].join("|")}
 function vehicleFor(x,vs){
   const ids=[x.trip,...(x.aliases||[])].filter(Boolean).map(norm);
@@ -505,7 +520,7 @@ function rideLine(x){
     return pts;
   }
   const road=roadEstimate(t,segment);if(road){rideWhy="Оценка по улицам · © OpenStreetMap";return road;}
-  rideWhy="примерно по остановкам";return segment.map(st=>({lat:st.lat,lng:st.lon}));
+  rideWhy="геометрия GTFS не совпадает с остановками";return null;
 }
 let fitEpoch=0;
 function fitRoute(points){
@@ -538,29 +553,30 @@ function renderList(list,vehicles){
   const tomorrow=x=>day(x.eta)>today?"завтра":"";
   const badge=x=>{const n=el("span","number",x.number);n.style.background=color(x.number);const tc=textColor(x.number);if(tc)n.style.color=tc;return n};
   const pick=(node,x)=>{node.setAttribute("role","button");node.style.cursor="pointer";node.onclick=()=>selectedDeparture===departureKey(x)?closePanel():showDeparture(x,vehicles)};
-  const x=list[0],status=arrivalStatus(x,vehicles),left=x.eta-now(),far=left>=3600;
-  const card=el("div","next"),top=el("div","line"),who=el("div","who");
+  const x=list[0];use(x.from);
+  const status=arrivalStatus(x,vehicles),left=x.eta-now(),far=left>=3600;
+  const card=el("div","next"),who=el("div","who");
   const d=data.position?meters({lat:data.position.lat,lng:data.position.lng},{lat:s.lat,lng:s.lon}):NaN;
-  who.append(el("b","",s.title),el("small","","от "+s.name+(d>=40?" · "+Math.max(1,Math.round(d*1.3/80))+" мин пешком":d>=0?" · вы на остановке":"")));
-  top.append(badge(x),who);
-  const bottom=el("div","when"),big=el("div","big"),side=el("div","side");
+  who.append(el("b","",s.title),el("small","","от "+s.name),el("small","",d>=40?Math.max(1,Math.round(d*1.3/80))+" мин пешком":d>=0?"вы на остановке":""));
+  const bottom=el("div","when"),big=el("div","big");
   if(!status.dynamic)big.append(el("span","word",status.timer));
   else if(far)big.append(el("span","",clock(x.eta)));
   else if(left<=45)big.append(el("span","word","сейчас"));
   else big.append(el("span","",String(Math.max(1,Math.round(left/60)))),el("small","","мин"));
   const live=!!(x.live&&!x.phantom);
-  side.append(el("div",live?"note live":"note",live?"◉ в реальном времени":status.note));
   const v=vehicleFor(x,vehicles),away=v&&v.confirmed&&v.current!=null&&v.targetSequence!=null?Number(v.targetSequence)-Number(v.current):NaN;
   const words=away===1?"остановка":away>=2&&away<=4?"остановки":"остановок";
-  side.append(el("div","",[far?tomorrow(x):"в "+clock(x.eta),live&&away>0&&away<30?away+" "+words+" до вас":""].filter(Boolean).join(" · ")));
-  bottom.append(big,side);card.append(top,bottom);pick(card,x);hero.append(card);
-  const later=list.slice(1,4);if(!later.length)return;
-  const then=el("div","then");then.append(el("b","","Потом"));
-  const several=new Set(list.slice(0,4).map(y=>y.number)).size>1;
+  const side=el("div",live?"side live":"side",live&&away>0&&away<30?"◉ "+away+" "+words+" до вас":live?"◉ в реальном времени":[status.note,far?tomorrow(x):""].filter(Boolean).join(" · "));
+  bottom.append(big,side);card.append(badge(x),who,bottom);pick(card,x);hero.append(card);
+  // Every line that goes there is shown at least once, then the soonest of the rest.
+  const rest=list.slice(1),later=rest.slice(0,3);
+  for(const y of rest)if(y.number!==x.number&&!later.some(z=>z.number===y.number))later.push(y);
+  if(!later.length)return;
+  later.sort((a,b)=>a.eta-b.eta);
+  const then=el("div","then");
   for(const y of later){
     const wait=y.eta-now(),item=el("span","after");
-    if(several)item.append(badge(y));
-    item.append(el("span","",wait>=3600?clock(y.eta):Math.max(0,Math.round(wait/60))+" мин"));
+    item.append(badge(y),el("span","",wait>=3600?clock(y.eta):Math.max(0,Math.round(wait/60))+" мин"));
     pick(item,y);then.append(item);
   }
   box.append(then);
@@ -597,7 +613,7 @@ function paintWalk(){
 }
 function setStop(key){
   const e=data.stops?.[key];if(!e)return;
-  s=e.stop;rows=s.rows||[];selectedKey=key;
+  goal=s=e.stop;rows=s.rows||[];selectedKey=key;
   routes=new Map(rows.map(r=>[norm(r[4]),String(r[1])]));
   numberRoutes=new Map();
   for(const [id,n] of routes){if(!numberRoutes.has(n))numberRoutes.set(n,[]);numberRoutes.get(n).push(id)}
@@ -695,7 +711,7 @@ function busMarker(v,pos,sel){
   }else m.position=pos;
   m.title="Автобус №"+v.number+(v.hide?" · другой рейс / уже проехал":v.stale?" · позиция не меняется":"");
   m.content.style.opacity=v.hide?".55":v.stale?".65":"1";
-  m.content.style.background=color(v.number);
+  m.content.textContent=v.number;m.content.style.color=textColor(v.number)||"#fff";m.content.style.background=color(v.number);
   m.content.style.boxShadow=sel?"0 0 0 3px #ffffff88":"";
   return m;
 }
@@ -721,14 +737,16 @@ function render(){
   if(!map)return;
   const details=$("details");if(details)details.hidden=true;
   clearLines();routeNote="";
-  const list=upList(),allVehicles=buses(list,true),vehicles=allVehicles.filter(v=>!v.hide),deps=departures(list,vehicles);
+  const list=upList(),{deps,allVehicles}=collect(list),vehicles=allVehicles.filter(v=>!v.hide);
   recordQuality(deps,vehicles);
   autoSelect(deps,vehicles);
   const chosen=selectedDeparture?deps.find(x=>departureKey(x)===selectedDeparture):null;
+  use(chosen?chosen.from:deps[0]?.from||goal);
+  if(stopMarker){stopMarker.position={lat:s.lat,lng:s.lon};stopMarker.title=s.name}
   const ride=chosen?rideLine(chosen):null;
   const fitSet=pts=>ride?pts.concat(ride):pts;
   if(chosen)lastPopup=vehicleFor(chosen,vehicles)?.id||null;
-  const visible=chosen?allVehicles.filter(v=>v.number===chosen.number):allVehicles;
+  const visible=allVehicles.filter(v=>!v.hide||(chosen&&v.number===chosen.number));
   const matched=lastPopup?vehicles.find(v=>v.id===lastPopup):null;
   let approachDrawn=false;
   const seen=new Set();
@@ -765,7 +783,7 @@ function render(){
   if(ride){draw(ride,color(chosen.number),!rideWhy,true);if(fitPending)fitRoute(ride)}
   else if(chosen&&rideWhy)routeNote=(routeNote?routeNote+" · ":"")+"поездка: "+rideWhy;
   paintDestination(ride);
-  const source=$("routeSource");source.hidden=!(ride&&rideWhy.includes("OpenStreetMap"));
+  const source=$("routeSource");source.hidden=!lines.length;
   renderList(deps,vehicles);
   const ts=Number(positions?.header?.timestamp||0);
   $("fresh").textContent=!positions&&!err?"Загрузка автобусов…":(err||!fresh(ts)?"⚠ ":"● ")+clock(ts,true)+(visible.length?" · "+visible.length+" 🚌":" · нет координат");
@@ -881,7 +899,7 @@ if(data.__test)return {sheetTarget,rubber,render,toggleDiagnostics,visibleSwitch
 /*PAGE-END*/
 
 const payload=JSON.stringify(data).replace(/</g,"\\u003c");
-const html="<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'><style>"+CSS+"</style></head><body><div id='app'><div id='mapbox'><div id='map'></div><a id='routeSource' href='https://www.openstreetmap.org/copyright' title='Приблизительный путь по дорожной сети' hidden>≈ · © OpenStreetMap</a><button id='compass'>🧭</button><div id='fresh'>Загрузка…</div><div id='routeLegend' hidden></div><div id='details' hidden></div></div><div id='bottom'><div id='grab' aria-hidden='true'><i></i></div><div id='hero'></div><div id='switch'></div><div id='heading'><span id='hd'></span><span id='ver'></span></div><div id='walk'></div><div id='departures'></div></div></div><script>("+page.toString()+")("+payload+");</script><script async src='https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(apiKey)+"&callback=initMap&loading=async&v=quarterly&language=ru'></script></body></html>";
+const html="<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'><style>"+CSS+"</style></head><body><div id='app'><div id='mapbox'><div id='map'></div><a id='routeSource' href='https://www.openstreetmap.org/copyright' title='Приблизительный путь по дорожной сети' hidden>Линии: © OpenStreetMap</a><button id='compass'>🧭</button><div id='fresh'>Загрузка…</div><div id='routeLegend' hidden></div><div id='details' hidden></div></div><div id='bottom'><div id='grab' aria-hidden='true'><i></i></div><div id='hero'></div><div id='switch'></div><div id='heading'><span id='hd'></span><span id='ver'></span></div><div id='walk'></div><div id='departures'></div></div></div><script>("+page.toString()+")("+payload+");</script><script async src='https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(apiKey)+"&callback=initMap&loading=async&v=quarterly&language=ru'></script></body></html>";
 const web=new WebView();
 web.shouldAllowRequest=r=>{if(String(r.url).startsWith("https://www.google.com/maps/dir/")||String(r.url)==="https://www.openstreetmap.org/copyright"){Safari.open(r.url);return false}return true};
 await web.loadHTML(html,{page,data,apiKey,css:CSS});

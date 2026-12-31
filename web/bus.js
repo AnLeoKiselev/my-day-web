@@ -65,6 +65,9 @@
             $('root').innerHTML = html.slice(html.indexOf('<body>') + 6, html.indexOf('<script>'));
             $('message').hidden = true;
             $('settings').hidden = false;
+            // The list, then the map; the walking link and the settings button sit on the map.
+            $('app').append($('mapbox'));
+            $('mapbox').append($('walk'), $('settings'));
             run.page(JSON.parse(JSON.stringify(run.data)));
             const google = document.createElement('script');
             google.async = true;

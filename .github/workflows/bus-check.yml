@@ -14,5 +14,5 @@ jobs:
             curl --fail --location --retry 2 --max-time 90 -o /tmp/gtfs.zip "$url" && unzip -oq /tmp/gtfs.zip -d /tmp/gtfs && break
           done
           node tools/build-bus-data.js /tmp/gtfs web/bus-net.json
-          node tools/probe.cjs
-          curl -sS --max-time 30 'https://router.project-osrm.org/route/v1/driving/11.131346,46.059878;11.1212,46.0672?overview=false' | head -c 200
+          node tools/road-shapes.js web/bus-net.json
+          node tools/dump.cjs

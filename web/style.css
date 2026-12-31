@@ -226,7 +226,7 @@ th, td { padding: 4px; border-top: 1px solid var(--line); text-align: right; }
 #mail-approval { margin: 0 0 12px; border-color: var(--accent); }
 
 /* Bus tab: the map takes the whole screen, only a thin row of tabs stays above it. */
-body:has(#dashboard:not([hidden]) #view-bus:not([hidden])) { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+body:has(#dashboard:not([hidden]) #view-bus:not([hidden])) { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) / 2); }
 body:has(#view-bus:not([hidden])) #dashboard:not([hidden]) { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 body:has(#view-bus:not([hidden])) #dashboard:not([hidden]) ~ #session, body:has(#view-bus:not([hidden])) #dashboard header { display: none; }
 body:has(#view-bus:not([hidden])) #views { margin: 2px 8px 4px; padding: 3px; }

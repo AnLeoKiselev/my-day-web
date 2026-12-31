@@ -48,3 +48,18 @@ test('the map script runs with browser stand-ins and builds its page', async () 
 test('no API key is published', () => {
   for (const f of ['bus-map.js', 'bus.js', 'bus.html']) assert.doesNotMatch(web(f), /AIza[0-9A-Za-z_-]{20}/, f);
 });
+
+test('a stretch the route line misses is taken from the road; a good line is kept', async () => {
+  const { fill } = require('../tools/road-shapes.js');
+  const stops = [['1', 'A', 46.0, 11.0], ['2', 'B', 46.0, 11.002], ['3', 'C', 46.002, 11.004]];
+  const net = { stops, shapes: { s: [[46.0, 11.0, null], [46.0, 11.002, null]] },
+    trips: [['18', 'x', '0', 'h', [0, 1, 2], [], 't1', 'r', 's'], ['2', 'x', '0', 'h', [0, 1], [], 't2', 'r', 's']] };
+  const asked = [];
+  const result = await fill(net, new Set([0]), async (a, b) => { asked.push([a, b]); return [a, [46.001, 11.003], b]; });
+  assert.equal(asked.length, 1);
+  assert.deepEqual(result, { fixed: 1, failed: 0, roads: 1 });
+  assert.equal(net.trips[1][8], 's');
+  const rebuilt = net.shapes[net.trips[0][8]];
+  assert.deepEqual(rebuilt.at(-1).slice(0, 2), [46.002, 11.004]);
+  assert.ok(rebuilt.some(p => p[0] === 46.001));
+});

@@ -27,6 +27,7 @@ jobs:
             curl --fail --location --retry 2 --max-time 90 -o /tmp/gtfs.zip "$url" && unzip -oq /tmp/gtfs.zip -d /tmp/gtfs && node tools/build-bus-data.js /tmp/gtfs dist/bus-net.json && break
           done
           test -s dist/bus-net.json || echo '::warning::Bus timetable was not built'
+          test ! -s dist/bus-net.json || node tools/road-shapes.js dist/bus-net.json || echo '::warning::Route lines were not rebuilt'
           # Never publish data or backend sources, only this fixed allowlist.
           test -z "$(grep -rlE 'BEGIN PRIVATE KEY|ya29\\.|ghp_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,}' dist --include='*.js' --include='*.html' || true)"
       - uses: actions/upload-pages-artifact@v3
