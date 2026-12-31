@@ -192,6 +192,7 @@
     }
     document.getElementById('tiles').replaceChildren(...tiles);
   }
+  const AREA_ICONS = { 'Личное': 'M4 11 12 4l8 7M6 10v10h12V10', 'Проекты': 'M3 7h7l2 2h9v10H3Z', 'Работа': 'M4 8h16v11H4ZM9 8V5h6v3', 'Поиск': 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5' };
   // Four sections around the ring: closed today against closed today plus still open.
   function areas(data) {
     const done = Array.isArray(data.done) ? data.done : [];
@@ -202,7 +203,12 @@
       const total = closed + open.filter(t => t.section === name).length;
       const chip = el('div');
       chip.className = 'area';
-      chip.append(el('b', total ? Math.round(closed / total * 100) + '%' : '—'), el('small', name));
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      icon.setAttribute('aria-hidden', 'true');
+      path.setAttribute('d', AREA_ICONS[name]);
+      icon.append(path);
+      chip.append(icon, el('b', total ? Math.round(closed / total * 100) + '%' : '—'), el('small', name));
       chip.setAttribute('aria-label', name + ': ' + (total ? 'сделано ' + closed + ' из ' + total : 'задач нет'));
       return chip;
     }));
@@ -210,7 +216,8 @@
   function doneList(data) {
     const items = (Array.isArray(data.done) ? data.done : []).filter(t => MyDaySections.taskTab(t) === tab);
     const box = document.getElementById('done');
-    box.hidden = document.getElementById('done-title').hidden = !items.length;
+    box.hidden = !items.length;
+    document.getElementById('day-count').textContent = items.length ? 'сделано: ' + items.length : '';
     box.replaceChildren(...items.map(t => { const li = el('li'); li.append(el('span', t.title)); return li; }));
   }
   // A marker between what has passed and what is ahead.
@@ -358,6 +365,7 @@
   }
   addToggle.onclick = () => addPanel.hidden ? showAdd() : hideAdd();
   addCancel.onclick = hideAdd;
+  document.getElementById('quick').onclick = () => { if (addPanel.hidden) showAdd(); else addTitle.focus(); };
   function setSaving(value) {
     saving = value;
     [addSave, addCancel, addToggle, addTitle, addSection, addPriority, addDue].forEach(n => n.disabled = value);
@@ -410,7 +418,8 @@
     requestId = '';
     ['main', 'urgent', 'events', 'tasks', 'review', 'tiles', 'areas', 'done', 'week', 'weather'].forEach(id => document.getElementById(id).replaceChildren());
     state.textContent = 'Загрузка…';
-    ['week', 'done', 'done-title'].forEach(id => { document.getElementById(id).hidden = true; });
+    document.getElementById('day-count').textContent = '';
+    ['week', 'done'].forEach(id => { document.getElementById(id).hidden = true; });
     sessionMessage.textContent = message;
   }
   function fail(e) {
