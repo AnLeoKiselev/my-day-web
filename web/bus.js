@@ -14,13 +14,17 @@
     get: k => { try { return localStorage.getItem('bus-' + k); } catch (e) { return memory.get(k); } },
     set: (k, v) => { memory.set(k, v); try { localStorage.setItem('bus-' + k, v); } catch (e) {} }
   };
-  // Both sides of a street may carry the same words in another order.
-  const words = name => String(name).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(' ');
-  const idsFor = (net, name) => (name ? net.stops.filter(s => words(s[1]) === words(name)).map(s => String(s[0])) : []);
+  // Fixed stops, the same ones the Scriptable version uses. The API key is never part of the code.
+  const HOME = ['352', '260'], RINK_FROM = ['3149'], RINK_TO_NAME = 'parcheggioghiaie';
+  const slug = name => String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const stopsOf = net => {
+    const known = ids => ids.filter(id => net.stops.some(s => String(s[0]) === id));
+    return { home: known(HOME), from: known(RINK_FROM), to: net.stops.filter(s => slug(s[1]).includes(RINK_TO_NAME)).map(s => String(s[0])) };
+  };
 
   function stubs(net, config) {
     const point = id => { const s = net.stops.find(x => String(x[0]) === id); return { id, name: s[1], lat: s[2], lon: s[3], rows: [] }; };
-    const home = idsFor(net, config.home), to = idsFor(net, config.to), from = idsFor(net, config.from || config.to);
+    const { home, to, from } = stopsOf(net);
     const feed = { fetched: net.fetched, calendar: net.calendar, exceptions: net.exceptions,
       stops: { C: point(home[0]), H: point(home[home.length - 1]), F: point(from[0]), G1: point(to[0]) } };
     const files = { 'trento-transit-gtfs-v6.json': feed, 'trento-transit-network.json': net };
@@ -74,24 +78,17 @@
     };
   }
 
-  function showSetup(net, config) {
+  function showSetup(config) {
     $('message').hidden = true;
     $('root').hidden = true;
     $('settings').hidden = true;
     $('setup').hidden = false;
-    $('stop-names').replaceChildren(...[...new Set(net.stops.map(s => s[1]))].sort().map(name => {
-      const option = document.createElement('option');
-      option.value = name;
-      return option;
-    }));
-    for (const k of ['key', 'home', 'to', 'from']) $('cfg-' + k).value = config?.[k] || '';
+    $('setup-message').textContent = '';
+    $('cfg-key').value = config?.key || '';
     $('setup').onsubmit = event => {
       event.preventDefault();
-      const next = Object.fromEntries(['key', 'home', 'to', 'from'].map(k => [k, $('cfg-' + k).value.trim()]));
-      const unknown = ['home', 'to', 'from'].find(k => next[k] && !idsFor(net, next[k]).length);
-      if (unknown) { $('setup-message').textContent = 'Не нашёл остановку «' + next[unknown] + '». Выберите из списка.'; return; }
-      try { localStorage.setItem(CONFIG, JSON.stringify(next)); }
-      catch (e) { $('setup-message').textContent = 'Телефон не дал сохранить настройки.'; return; }
+      try { localStorage.setItem(CONFIG, JSON.stringify({ key: $('cfg-key').value.trim() })); }
+      catch (e) { $('setup-message').textContent = 'Телефон не дал сохранить ключ.'; return; }
       location.reload();
     };
   }
@@ -104,10 +101,11 @@
       net = await response.json();
     } catch (e) { $('message').textContent = 'Расписание не загрузилось. Откройте вкладку ещё раз.'; return; }
     const config = load();
-    $('settings').onclick = () => showSetup(net, load());
-    if (!config?.key || !idsFor(net, config.home).length || !idsFor(net, config.to).length) return showSetup(net, config);
+    $('settings').onclick = () => showSetup(load());
+    const found = stopsOf(net);
+    if (!found.home.length || !found.to.length || !found.from.length) { $('message').textContent = 'В расписании не нашлись нужные остановки.'; return; }
+    if (!config?.key) return showSetup(config);
     const { cfg, api } = stubs(net, config);
-    window.gm_authFailure = () => showSetup(net, config);
     try { await window.runTrentoMap(cfg, api); }
     catch (e) { $('message').textContent = 'Карта не открылась: ' + e.message; $('message').hidden = false; $('settings').hidden = false; }
   }

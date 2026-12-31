@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com; connect-src 'self' data: blob: https://*.googleapis.com https://proxy.busone.app; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="bus.css?v=v3.6">
+<link rel="stylesheet" href="bus.css?v=v3.7">
 <title>Автобусы</title>
 </head>
 <body>
@@ -14,16 +14,12 @@
   <h2>Настройка карты</h2>
   <p>Хранится только в этом телефоне.</p>
   <label for="cfg-key">Ключ Google Maps</label><input id="cfg-key" type="password" autocomplete="off" required>
-  <label for="cfg-home">Домашняя остановка</label><input id="cfg-home" list="stop-names" autocomplete="off" required>
-  <label for="cfg-to">Остановка у катка, туда</label><input id="cfg-to" list="stop-names" autocomplete="off" required>
-  <label for="cfg-from">Остановка у катка, обратно</label><input id="cfg-from" list="stop-names" autocomplete="off">
-  <datalist id="stop-names"></datalist>
   <button type="submit">Сохранить</button>
   <p id="setup-message" role="status"></p>
 </form>
 <p id="message" role="status">Загружаю расписание…</p>
 <button id="settings" type="button" aria-label="Настройки карты" hidden>⚙</button>
-<script src="bus-map.js?v=v3.6"></script>
-<script src="bus.js?v=v3.6"></script>
+<script src="bus-map.js?v=v3.7"></script>
+<script src="bus.js?v=v3.7"></script>
 </body>
 </html>

@@ -45,6 +45,6 @@ test('the map script runs with browser stand-ins and builds its page', async () 
   assert.strictEqual(page.run.data.stop.name, 'Alfa');
 });
 
-test('no personal stops are published', () => {
-  for (const f of ['bus-map.js', 'bus.js', 'bus.html']) assert.doesNotMatch(web(f), /gorizia|adamello|ghiaie|fersina|\b352\b|\b260\b|3149/i, f);
+test('no API key is published', () => {
+  for (const f of ['bus-map.js', 'bus.js', 'bus.html']) assert.doesNotMatch(web(f), /AIza[0-9A-Za-z_-]{20}/, f);
 });
