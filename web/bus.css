@@ -10,3 +10,8 @@ html, body { margin: 0; height: 100%; background: #070d1c; color: #f5f3ee; font-
 #setup button { width: 100%; min-height: 50px; margin-top: 18px; border: 0; border-radius: 16px; background: #86aefc; color: #050c1d; font-size: 16px; font-weight: 700; }
 #message { padding: 24px 16px; text-align: center; color: #98a3b8; }
 #settings { position: fixed; right: 10px; top: 52px; z-index: 7; width: 40px; height: 40px; border: 0; border-radius: 12px; background: #070d1ccc; color: #fff; font-size: 18px; }
+
+/* Long waits («7 ч 10 мин») must not cut off the departure time next to them. */
+body #hero .trip.uniform .timer { font-size: 23px; }
+body #hero .trip.uniform { gap: 8px; }
+body #hero .trip.uniform .arrival { font-size: 16px; }
