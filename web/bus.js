@@ -26,7 +26,7 @@
     const point = id => { const s = net.stops.find(x => String(x[0]) === id); return { id, name: s[1], lat: s[2], lon: s[3], rows: [] }; };
     const { home, to, from } = stopsOf(net);
     const feed = { fetched: net.fetched, calendar: net.calendar, exceptions: net.exceptions,
-      stops: { C: point(home[0]), H: point(home[home.length - 1]), F: point(from[0]), G1: point(to[0]) } };
+      stops: { H: point(home[0]), C: point(home[home.length - 1]), F: point(from[0]), G1: point(to[0]) } };
     const files = { 'trento-transit-gtfs-v6.json': feed, 'trento-transit-network.json': net };
     const keys = { 'trento-google-maps-key': config.key };
     return {

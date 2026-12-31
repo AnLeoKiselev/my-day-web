@@ -1,5 +1,5 @@
 """Copy the Scriptable map (trento-transit, scripts/Trento Map.js) into web/bus-map.js.
-Personal stops and the home road table are removed: this repository is public.
+The stop lists are replaced with values passed in by bus.js.
 Usage: python3 tools/import-trento-map.py "<path to Trento Map.js>" """
 import re, sys, pathlib
 
@@ -11,8 +11,6 @@ def sub(old, new):
     assert old in src, old
     src = src.replace(old, new)
 
-src, n = re.subn(r'^const roadFallbacks=.*;$', 'const roadFallbacks=[];', src, flags=re.M)
-assert n == 1
 sub('ids:["352","260"]', 'ids:CFG.homeIds')
 sub('names:["parcheggioghiaie"]},', 'ids:CFG.rinkToIds},')
 sub('const RINK={ids:["3149"],names:["parcheggioghiaie"]};', 'const RINK={ids:[...CFG.rinkToIds,...CFG.rinkFromIds]};')
