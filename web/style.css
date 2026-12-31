@@ -3,8 +3,14 @@
   --glass:rgba(13,26,23,.72); --lift:rgba(255,255,255,.07); --accent:#74dcae; --hot:#a9f3cf; --deep:#1c7a5b; --ink:#04140e;
   --track:rgba(190,235,215,.13); --money:#f7a660; --money-hot:#ffd3a1; --rose:#ff9a90; --rose-bg:rgba(255,130,115,.1);
   --sky1:#050b0c; --sky2:#0a201f; --sky3:#14504a; --sky4:#d99a6a; --sun:#ffc48a; --ridge1:#2b6d60; --ridge2:#123a34; --ridge3:#0a211e; }
-body[data-tab="work"] { --bg:#080c15; --edge:rgba(170,195,245,.17); --glass:rgba(15,22,38,.72); --accent:#86aefc; --hot:#c0d6ff; --deep:#2f58b8; --ink:#050c1d;
-  --track:rgba(190,208,245,.14); --sky1:#05070d; --sky2:#0d1830; --sky3:#2b437f; --sky4:#d58f92; --sun:#ffbfa0; --ridge1:#41598f; --ridge2:#1b2a4e; --ridge3:#0e172c; }
+body[data-tab="personal"] { --bg:#06130f; --edge:#3cf5a040; --glass:rgba(13,34,28,.72); --accent:#3cf5a0; --hot:#b8ffd8; --deep:#0f9a66; --ink:#022014;
+  --track:#3cf5a02e; --sky1:#03100e; --sky2:#07302a; --sky3:#0f6e5c; --sky4:#ffb36b; --sun:#ffd08a; --ridge1:#1f9a7c; --ridge2:#0f5244; --ridge3:#082a22; }
+body[data-tab="work"] { --bg:#070d1c; --edge:#5c9dff40; --glass:rgba(15,26,52,.72); --accent:#5c9dff; --hot:#c4dcff; --deep:#1d52d6; --ink:#031030;
+  --track:#5c9dff2e; --sky1:#040818; --sky2:#0c1c48; --sky3:#2a4cb0; --sky4:#ff93a0; --sun:#ffc0a0; --ridge1:#3f63c4; --ridge2:#1a2f6c; --ridge3:#0d1838; }
+body[data-tab="projects"] { --bg:#160d05; --edge:#ffa12640; --glass:rgba(46,27,12,.72); --accent:#ffa126; --hot:#ffdca0; --deep:#d05f00; --ink:#2a1200;
+  --track:#ffa1262e; --sky1:#100803; --sky2:#3a1c08; --sky3:#a04a0e; --sky4:#ffcf6e; --sun:#ffe29a; --ridge1:#b0601c; --ridge2:#663108; --ridge3:#301705; }
+body[data-tab="search"] { --bg:#170817; --edge:#ff5cb040; --glass:rgba(46,17,44,.72); --accent:#ff5cb0; --hot:#ffc4e2; --deep:#c4177a; --ink:#2e0419;
+  --track:#ff5cb02e; --sky1:#10050f; --sky2:#38103a; --sky3:#8c1f74; --sky4:#ffa08c; --sun:#ffc6b0; --ridge1:#a23a86; --ridge2:#5a1a55; --ridge3:#2a0c2a; }
 *, ::before, ::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--bg); overflow-x: clip; }
@@ -76,7 +82,8 @@ header > div:first-child { flex: 1; min-width: 0; }
 .area svg { width: 14px; height: 14px; color: var(--accent); }
 .area span { color: var(--mute); }
 .area.idle svg { color: var(--mute); }
-.area[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 14px var(--accent); }
+.area[aria-pressed="true"] { color: #fff; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 45%, #07100f); box-shadow: 0 0 22px var(--accent); }
+.area[aria-pressed="true"] * { color: #fff; }
 /* Centres of the four arcs: the ring radius is 50 of 120 units. */
 .area:nth-child(1) { left: 50%; top: 1%; }
 .area:nth-child(2) { left: 100%; top: 50%; }
@@ -209,3 +216,8 @@ th, td { padding: 4px; border-top: 1px solid var(--line); text-align: right; }
 #logout { font-size: 14px; color: var(--mute); background: none; }
 #session-message { flex-basis: 100%; text-align: center; color: var(--mute); }
 @media (prefers-reduced-motion: reduce) { #refresh:disabled svg { animation: none; } }
+.area[data-area="Личное"] svg { color: #3cf5a0; }
+.area[data-area="Работа"] svg { color: #5c9dff; }
+.area[data-area="Проекты"] svg { color: #ffa126; }
+.area[data-area="Поиск"] svg { color: #ff5cb0; }
+.area[aria-pressed="true"][data-area] svg { color: #fff; }

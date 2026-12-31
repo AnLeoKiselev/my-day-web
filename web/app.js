@@ -196,6 +196,7 @@
       chip.append(el('span', area.name));
       chip.setAttribute('aria-label', area.name + ': ' + (area.total ? 'сделано ' + area.closed + ' из ' + area.total : 'срочного нет') + '. Показать только этот раздел');
       chip.setAttribute('aria-pressed', String(areaFilter === area.name));
+      chip.dataset.area = area.name;
       // A second tap shows the whole tab again.
       chip.onclick = () => selectArea(areaFilter === area.name ? '' : area.name);
       return chip;
@@ -244,8 +245,8 @@
     } catch (e) { box.replaceChildren(); }
   }
   function mark() {
-    // Green while «Личное» is chosen, blue otherwise.
-    document.body.dataset.tab = areaFilter === 'Личное' ? 'personal' : 'work';
+    // Each section has its own colour; blue when none is chosen.
+    document.body.dataset.tab = { 'Личное': 'personal', 'Проекты': 'projects', 'Поиск': 'search' }[areaFilter] || 'work';
     const hour = romeMinutes() / 60;
     const names = { stats: 'Статистика', calls: 'Звонки', approval: 'На подтверждение' };
     document.getElementById('title').textContent = names[view] || (hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер');
