@@ -225,9 +225,10 @@
       card.append(el('h2', title), el('p', about), el('small', url ? 'Подключено. Откроется отдельная страница со своим входом.' : 'Ещё не подключено.'));
       if (url) {
         const link = el('a', action, 'action');
-        link.href = url;
-        link.target = '_blank';
         link.rel = 'noopener noreferrer';
+        // From the Home Screen app iOS opens links in its built-in browser; this prefix hands the trainer to Safari.
+        if (key === 'trainer' && root.navigator?.standalone === true) link.href = 'x-safari-' + url;
+        else { link.href = url; link.target = '_blank'; }
         card.append(link);
       } else {
         const button = el('button', action, 'action');
