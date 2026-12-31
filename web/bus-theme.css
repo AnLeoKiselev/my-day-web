@@ -1,0 +1,34 @@
+/* «Мой день» look for the bus tab (variant A): destination, big minutes, what comes next, then the map. */
+body { background: #06130f; }
+#app { gap: 8px; }
+#bottom { order: -1; flex: 0 0 auto !important; height: auto !important; overflow: visible; background: none; border: 0; border-radius: 0; }
+#grab, #heading { display: none; }
+#switch { display: flex; gap: 6px; margin: 4px 10px 0; padding: 0; background: none; }
+#switch::before { display: none; }
+#switch button { flex: 1; min-height: 44px; border: 1px solid #3cf5a040; border-radius: 14px; background: #0d221c; color: #8fa79c; font-size: 14px; font-weight: 600; }
+#switch button.on { border-color: transparent; background: linear-gradient(#b8ffd8, #3cf5a0); color: #022014; }
+#hero { order: 1; padding: 0 10px; }
+#switch { order: 0; }
+#departures { order: 2; flex: 0 0 auto; overflow: visible; padding: 0 10px; }
+#walk { order: 3; justify-content: flex-end; border: 0; padding: 4px 16px 0; font-size: 12px; }
+#walk:empty, #walk:not(:has(a)) { display: none; }
+#walk span { display: none; }
+.next, .then { margin-top: 8px; border: 1px solid #3cf5a040; border-radius: 22px; background: #0d221c; }
+.next { padding: 12px 14px; }
+.next .line { display: flex; align-items: center; gap: 12px; }
+.number { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 34px; padding: 0 6px; border-radius: 10px; font-weight: 800; font-size: 18px; }
+.who { min-width: 0; }
+.who b { display: block; font-size: 16px; }
+.who small, .side { color: #8fa79c; font-size: 13px; }
+.when { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.big { color: #3cf5a0; font-size: 60px; font-weight: 800; letter-spacing: -2px; line-height: 1; white-space: nowrap; }
+.big small { margin-left: 4px; font-size: 18px; letter-spacing: 0; }
+.big .word { font-size: 40px; letter-spacing: -1px; }
+.side { text-align: right; }
+.note.live { color: #3cf5a0; }
+.then { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px; font-size: 14px; }
+.then > b { margin-right: auto; }
+.after { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; font-weight: 700; white-space: nowrap; }
+.after .number { min-width: 24px; height: 20px; border-radius: 6px; font-size: 12px; }
+#mapbox { flex: 1 1 0 !important; min-height: 220px; margin: 0 10px 8px; overflow: hidden; border: 1px solid #3cf5a040; border-radius: 22px; }
+.empty { padding: 16px; text-align: center; color: #8fa79c; }
