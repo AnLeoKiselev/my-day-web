@@ -222,3 +222,4 @@ h2 { font-weight: 600; }
 .from.money { stop-color: #efd0ad; stop-opacity: 1; }
 .to.money { stop-color: var(--money); stop-opacity: .45; }
 .chart .line { stroke-width: 2.5; stroke-linecap: round; }
+#version { margin: 0 0 2px; font-size: 11px; line-height: 1.2; opacity: .8; }
