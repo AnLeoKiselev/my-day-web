@@ -1,0 +1,47 @@
+const { chromium, devices } = require('playwright');
+const fs = require('fs'), path = require('path'), assert = require('node:assert/strict');
+const root = path.join(__dirname,'..','web');
+const mock = {date:'2026-12-31',events:[{time:'19:30',title:'Пример события'}],tasks:[{id:'T1',section:'Личное',title:'Очень длинная тестовая задача для мобильной версии',due:'2026-12-29',status:'В работе',next:'Длинное описание для проверки переноса строки'},{id:'T2',section:'Личное',title:'Вторая задача',due:'2026-12-30',status:'В работе'},{id:'T3',section:'Работа',title:'Рабочая задача',status:'В работе'}],review:[],done:[],spending:{date:'2026-12-30',day:125.99,month:2600},canArrange:true};
+(async()=>{
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',headless:true});
+for(const w of [320,375,390,430]) {
+ const ctx=await browser.newContext({...devices['iPhone 13'], viewport:{width:w,height:844},serviceWorkers:'block'});
+ const page=await ctx.newPage(); const errors=[];
+ page.on('pageerror', e=>errors.push(String(e)));
+ await page.route('**/*',async r=>{
+  const u=new URL(r.request().url());
+  if(u.hostname==='anleokiselev.github.io'){
+   let n=u.pathname.split('/').pop()||'index.html';
+   if(n==='config.js') return r.fulfill({contentType:'application/javascript',body:'window.MY_DAY_CONFIG={clientId:"example.apps.googleusercontent.com",deploymentId:"12345678901234567890",services:{}};'});
+   if(fs.existsSync(path.join(root,n))&&fs.statSync(path.join(root,n)).isFile()) return r.fulfill({path:path.join(root,n)});
+  }
+  if(u.hostname==='accounts.google.com') return r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{oauth2:{initTokenClient(o){return {...o,requestAccessToken(){this.callback({access_token:"synthetic",expires_in:3600,scope:"https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/calendar.readonly"})}}}}}};'});
+  if(u.hostname==='script.googleapis.com') {
+   const method=r.request().postDataJSON().function; let result=method==='getStats'?{date:mock.date,snapshots:[],spending:[]}:mock;
+   return r.fulfill({json:{done:true,response:{result}},headers:{'access-control-allow-origin':'*'}});
+  }
+  if(u.hostname==='api.open-meteo.com') return r.fulfill({json:{current:{temperature_2m:8,weather_code:3}},headers:{'access-control-allow-origin':'*'}});
+  return r.abort();
+ });
+ await page.goto('https://anleokiselev.github.io/my-day-web/');
+ await page.getByRole('button',{name:'Войти через Google'}).click();await page.locator('#dashboard').waitFor();
+ await page.locator('#weather b').waitFor();
+ const dimensions=await page.evaluate(()=>{
+  let p=e=>e.getBoundingClientRect();
+  const tabs=[...document.querySelectorAll('#views button')];
+  return {viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,
+    clipped:tabs.filter(b=>b.scrollWidth>b.clientWidth).map(b=>b.textContent),
+    navPosition:getComputedStyle(document.querySelector('nav')).position,
+    mailAboveTasks:p(document.querySelector('#mail-approval')).bottom<p(document.querySelector('#main')).top,
+    minTap:Math.min(...tabs.map(b=>p(b).height))};
+ });
+ assert.equal(dimensions.scrollWidth,dimensions.viewport);assert.equal(dimensions.clipped.length,0);assert.equal(dimensions.navPosition,'static');assert(dimensions.mailAboveTasks);assert(dimensions.minTap>=44);
+ if(w===390) await page.screenshot({path:process.env.SCREENSHOT_PATH || '/tmp/myday-mobile.png',fullPage:false});
+ await page.locator('#mail-approval button').click();await page.locator('#view-approval').waitFor();assert(await page.locator('#view-approval button').isDisabled());
+ await page.locator('#views [data-view=today]').click();await page.locator('#view-today').waitFor();
+ await page.locator('#add-toggle').click();await page.locator('#add-panel').waitFor();await page.locator('#add-cancel').click();
+ await page.locator('#views [data-view=calls]').click();await page.locator('#view-calls').waitFor();await page.locator('#views [data-view=today]').click();
+ assert.deepEqual(errors,[]); console.log(w,JSON.stringify(dimensions),'navigation PASS'); await ctx.close();
+}
+await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

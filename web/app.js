@@ -247,6 +247,9 @@
   });
   mark();
   MyDayPortal.renderServices({ calls: document.getElementById('view-calls'), approval: document.getElementById('view-approval') }, window.MY_DAY_CONFIG?.services);
+  // A configured link is not evidence that any mail is waiting; never fabricate a count.
+  document.getElementById('approval-status').textContent =
+    MyDayReport.serviceUrl(window.MY_DAY_CONFIG?.services?.approval) ? 'Проверить запросы' : 'Ещё не подключено';
   function render(data) {
     if (!session.active()) return;
     latest = data;

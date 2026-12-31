@@ -126,3 +126,51 @@ th, td { padding: 4px; text-align: right; border-top: 1px solid var(--line); }
 .service h2 { margin: 14px 0 6px; }
 .service p { margin: 0 0 6px; }
 .action { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: center; margin-top: 12px; border-radius: 16px; background: var(--strong); color: #fff; font-weight: 700; text-decoration: none; }
+
+/* Mobile-first portal: no clipped labels and no navigation over content. */
+body { padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+header { gap: 8px; align-items: flex-start; margin-bottom: 14px; }
+header > div:first-child { flex: 1 1 0; min-width: 0; }
+#state { font-size: 13px; }
+#title { font-size: clamp(23px, 6vw, 29px); line-height: 1.15; margin: 4px 0 0; overflow-wrap: anywhere; }
+#weather { flex: 0 0 auto; max-width: 76px; }
+#weather b { font-size: 21px; }
+#weather small { font-size: 11px; line-height: 1.25; }
+#refresh { width: 44px; min-width: 44px; min-height: 44px; }
+#views, #periods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; margin-bottom: 12px; }
+#periods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#views button, #periods button { min-width: 0; min-height: 44px; border-radius: 12px; padding: 0 2px; font-size: clamp(11px, 3.2vw, 14px); line-height: 1.15; white-space: nowrap; }
+#mail-approval { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 18px; margin: 0 0 12px; }
+#mail-approval > div { min-width: 0; }
+#mail-approval strong { display: block; font-size: 15px; line-height: 1.2; }
+#mail-approval small { font-size: 12px; }
+#mail-approval button { flex-shrink: 0; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--strong); color: #fff; font-size: 13px; font-weight: 600; }
+nav { position: static; transform: none; width: 100%; height: auto; display: grid; grid-template-columns: minmax(0,1fr) 44px minmax(0,1fr); gap: 6px; padding: 4px; border-radius: 16px; margin: 0 0 14px; background: var(--nav); box-shadow: none; -webkit-backdrop-filter:none; backdrop-filter:none; }
+nav button { min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 12px; font-size: 14px; }
+nav #add-toggle { min-height: 44px; width: 44px; border-radius: 12px; }
+.summary-row { display: flex; align-items: stretch; gap: 10px; margin: 0 0 14px; }
+#ring { flex: 0 0 112px; width: 112px; height: 112px; margin: auto 0; }
+#ring-value { font-size: 27px; line-height: 1.1; }
+#ring-note { max-width: 76px; text-align: center; font-size: 10px; line-height: 1.1; }
+#tiles { flex: 1; min-width: 0; flex-direction: column; gap: 6px; margin: 0; }
+.tile { padding: 10px 12px; border-radius: 16px; }
+.tile.money { box-shadow: none; }
+.tile.money b { font-size: 21px; }
+#main { padding: 16px; border-radius: 20px; box-shadow: none; }
+#main.urgent-card { background: rgba(194,42,42,.18); border: 1px solid #e35b5b; box-shadow: none; }
+#main.urgent-card .urgent-label { color: #ffb1b1; }
+#main.urgent-card small { color: #ffe1e1; }
+#main strong { font-size: 19px; line-height: 1.25; }
+#main .task-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#main .task-actions button, #main .chat-link { min-width:0; min-height:44px; font-size:14px; border-radius:12px; }
+#main .card-tools button { min-height: 44px; border-radius: 12px; }
+.card li > span { min-width: 0; overflow-wrap: anywhere; }
+.card li .urgent-toggle { min-height: 44px; width: 34px; min-width: 34px; }
+.grip { width: 32px; min-width: 32px; }
+.legend { flex-wrap: wrap; }
+@media (max-width: 340px) {
+  #views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #views button { font-size: 13px; }
+  #weather { max-width: 60px; }
+  #title { font-size: 22px; }
+}
