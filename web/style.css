@@ -97,3 +97,32 @@ header { display: flex; align-items: flex-start; justify-content: space-between;
 .tile b { display: block; font-size: 18px; margin-top: 2px; }
 .tile.money { border-color: var(--money); background: rgba(255,138,61,.12); box-shadow: 0 0 22px rgba(255,138,61,.2); }
 .tile.money b { color: var(--money); font-size: 22px; }
+
+/* Portal views (H67). */
+#views, #periods { display: flex; gap: 4px; padding: 4px; margin-bottom: 18px; background: var(--card); border-radius: 20px; }
+#views button, #periods button { flex: 1 1 auto; padding: 0 6px; background: transparent; font-size: 13px; font-weight: 600; }
+#views button[aria-pressed="true"], #periods button[aria-pressed="true"] { background: var(--strong); color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.card li > span { flex: 1; }
+.notice { color: var(--mute); font-size: 13px; margin: 10px 4px; }
+.trends { padding: 12px 14px; }
+.legend { display: flex; gap: 16px; margin: 0; font-size: 13px; }
+.key::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.key.open::before { background: #3987e5; }
+.key.done::before { background: #d95926; }
+.chart { margin-top: 14px; }
+.chart svg { display: block; width: 100%; height: auto; margin-top: 4px; overflow: visible; }
+.chart .axis { stroke: var(--line); stroke-width: 1; }
+.chart .line { stroke-width: 2; }
+.chart .line.open { stroke: #3987e5; }
+.chart .line.done { stroke: #d95926; }
+.chart .dot.open { fill: #3987e5; }
+.chart .dot.done { fill: #d95926; }
+details { margin-top: 12px; font-size: 13px; overflow-x: auto; }
+summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px; text-align: right; border-top: 1px solid var(--line); }
+.service { background: var(--card); border-radius: 22px; padding: 4px 16px 16px; margin-bottom: 14px; }
+.service h2 { margin: 14px 0 6px; }
+.service p { margin: 0 0 6px; }
+.action { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: center; margin-top: 12px; border-radius: 16px; background: var(--strong); color: #fff; font-weight: 700; text-decoration: none; }

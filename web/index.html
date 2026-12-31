@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0b0d0e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=glow">
+<link rel="stylesheet" href="style.css?v=h67">
 <title>Мой день</title>
 </head>
 <body>
@@ -21,6 +21,13 @@
 <div id="weather"></div>
 <button id="refresh" type="button" aria-label="Обновить экран" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.4M20 5v6h-6"/></svg></button>
 </header>
+<div id="views" role="group" aria-label="Экраны портала">
+<button type="button" data-view="today" aria-pressed="true">Сегодня</button>
+<button type="button" data-view="stats" aria-pressed="false">Статистика</button>
+<button type="button" data-view="calls" aria-pressed="false">Звонки</button>
+<button type="button" data-view="approval" aria-pressed="false">На подтверждение</button>
+</div>
+<div id="view-today">
 <form id="add-panel" hidden>
   <label for="add-title">Новая задача</label>
   <textarea id="add-title" required maxlength="300" placeholder="Напишите или надиктуйте задачу"></textarea>
@@ -39,6 +46,17 @@
 <h2>День по времени</h2><ul id="events" class="card"></ul>
 <h2>Дальше</h2><ul id="tasks" class="card"></ul>
 <h2>Требуют сверки</h2><ul id="review" class="card"></ul>
+</div>
+<div id="view-stats" hidden>
+<div id="periods" role="group" aria-label="Период">
+<button type="button" data-period="day" aria-pressed="true">Сегодня</button>
+<button type="button" data-period="week" aria-pressed="false">Неделя</button>
+<button type="button" data-period="month" aria-pressed="false">Месяц</button>
+</div>
+<div id="stats" aria-live="polite"></div>
+</div>
+<div id="view-calls" hidden></div>
+<div id="view-approval" hidden></div>
 <nav aria-label="Разделы">
 <button type="button" data-tab="personal">Личное</button>
 <button id="add-toggle" type="button" aria-label="Добавить задачу" aria-expanded="false" aria-controls="add-panel"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -47,9 +65,11 @@
 </main>
 <section id="session"><button id="login" disabled>Войти через Google</button><button id="logout" hidden>Выйти</button><p id="session-message" role="status">Проверяем настройки…</p></section>
 <script src="config.js"></script>
-<script src="api.js?v=glow"></script>
+<script src="api.js?v=h67"></script>
 <script src="sections.js?v=glow"></script>
-<script src="app.js?v=glow"></script>
+<script src="report.js?v=h67"></script>
+<script src="portal.js?v=h67"></script>
+<script src="app.js?v=h67"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>
