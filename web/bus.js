@@ -93,6 +93,20 @@
     };
   }
 
+  // Walking route and map credit open outside: inside this frame they would be blocked.
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href^="https://"]');
+    if (!link) return;
+    event.preventDefault();
+    window.open(link.href, '_blank', 'noopener');
+  });
+  // The list of departures is built once; rebuild it after the app was away for a while.
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 120000) location.reload();
+  });
+
   async function start() {
     let net;
     try {
