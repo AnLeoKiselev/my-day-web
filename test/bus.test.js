@@ -63,3 +63,13 @@ test('a stretch the route line misses is taken from the road; a good line is kep
   assert.deepEqual(rebuilt.at(-1).slice(0, 2), [46.002, 11.004]);
   assert.ok(rebuilt.some(p => p[0] === 46.001));
 });
+
+test('the walking path follows footpaths around a block, not the straight line', () => {
+  const { walkRoute } = require('../web/bus-walk.js');
+  // Three sides of a block; the fourth side (the straight line) is built over.
+  const graph = { nodes: [[46, 11], [46.001, 11], [46.001, 11.001], [46, 11.001]], edges: [[0, 1], [1, 2], [2, 3]] };
+  const route = walkRoute(graph, [46, 11], [46, 11.001]);
+  assert.ok(route.meters > 280 && route.meters < 320);
+  assert.ok(route.points.some(p => p[0] === 46.001));
+  assert.equal(walkRoute(graph, [47, 11], [46, 11.001]), null);
+});

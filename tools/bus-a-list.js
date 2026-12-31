@@ -8,8 +8,9 @@ function renderList(list,vehicles){
   const x=list[0];use(x.from);
   const status=arrivalStatus(x,vehicles),left=x.eta-now(),far=left>=3600;
   const card=el("div","next"),who=el("div","who");
-  const d=data.position?meters({lat:data.position.lat,lng:data.position.lng},{lat:s.lat,lng:s.lon}):NaN;
-  who.append(el("b","",s.title),el("small","","от "+s.name),el("small","",d>=40?Math.max(1,Math.round(d*1.3/80))+" мин пешком":d>=0?"вы на остановке":""));
+  const straight=data.position?meters({lat:data.position.lat,lng:data.position.lng},{lat:s.lat,lng:s.lon}):NaN,way=walkPath();
+  const d=straight>=40&&way?way.meters:straight;
+  who.append(el("b","",s.title),el("small","","от "+s.name),el("small","",d>=40?Math.max(1,Math.round((way?d:d*1.3)/80))+" мин пешком":d>=0?"вы на остановке":""));
   const bottom=el("div","when"),big=el("div","big");
   if(!status.dynamic)big.append(el("span","word",status.timer));
   else if(far)big.append(el("span","",clock(x.eta)));

@@ -556,8 +556,9 @@ function renderList(list,vehicles){
   const x=list[0];use(x.from);
   const status=arrivalStatus(x,vehicles),left=x.eta-now(),far=left>=3600;
   const card=el("div","next"),who=el("div","who");
-  const d=data.position?meters({lat:data.position.lat,lng:data.position.lng},{lat:s.lat,lng:s.lon}):NaN;
-  who.append(el("b","",s.title),el("small","","от "+s.name),el("small","",d>=40?Math.max(1,Math.round(d*1.3/80))+" мин пешком":d>=0?"вы на остановке":""));
+  const straight=data.position?meters({lat:data.position.lat,lng:data.position.lng},{lat:s.lat,lng:s.lon}):NaN,way=walkPath();
+  const d=straight>=40&&way?way.meters:straight;
+  who.append(el("b","",s.title),el("small","","от "+s.name),el("small","",d>=40?Math.max(1,Math.round((way?d:d*1.3)/80))+" мин пешком":d>=0?"вы на остановке":""));
   const bottom=el("div","when"),big=el("div","big");
   if(!status.dynamic)big.append(el("span","word",status.timer));
   else if(far)big.append(el("span","",clock(x.eta)));
@@ -598,6 +599,8 @@ function paintSwitch(){
   if(box.style?.setProperty){box.style.setProperty("--n",visible.length||1);box.style.setProperty("--i",Math.max(0,visible.findIndex(([k])=>k===selectedKey)))}
   box.replaceChildren(...visible.map(([k,label])=>{const b=el("button",k===selectedKey?"on":"",label);b.onclick=()=>setStop(k);return b}));
 }
+let walkKey="",walkFound=null;
+function walkPath(){const p=data.position;if(!p||!s||!window.walkRoute)return null;const k=[p.lat.toFixed(5),p.lng.toFixed(5),s.id].join("|");if(k!==walkKey){walkKey=k;walkFound=window.walkRoute(window.busWalk,[p.lat,p.lng],[s.lat,s.lon])}return walkFound}
 function paintWalk(){
   const box=$("walk");if(!box||!box.replaceChildren)return;
   box.replaceChildren();
@@ -836,8 +839,9 @@ function paintMe(){
     }
   }
   if(walkLine){walkLine.setMap(null);walkLine=null}
-  if(p&&s&&meters({lat:p.lat,lng:p.lng},{lat:s.lat,lng:s.lon})>=40)
-    walkLine=new Polyline({map,path:[{lat:p.lat,lng:p.lng},{lat:s.lat,lng:s.lon}],strokeOpacity:0,clickable:false,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:"#2684ff",scale:3},offset:"0",repeat:"12px"}]});
+  const way=walkPath();
+  if(way&&meters({lat:p.lat,lng:p.lng},{lat:s.lat,lng:s.lon})>=40)
+    walkLine=new Polyline({map,path:way.points.map(q=>({lat:q[0],lng:q[1]})),strokeOpacity:0,clickable:false,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:"#2684ff",scale:3},offset:"0",repeat:"12px"}]});
   paintWalk();paintSwitch();
 }
 function queuePaint(){if(paintQueued)return;paintQueued=true;setTimeout(()=>{paintQueued=false;paintMe()},250)}
