@@ -1,10 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { progress, dueText, nextEvent } = require('../web/sections');
-test('ring counts only the open tab', () => {
-  const done = [{ section: 'Личное' }, { section: 'Работа' }];
-  assert.deepEqual(progress(done, 3, 'personal'), { closed: 1, total: 4, percent: 25 });
-  assert.equal(progress([], 0, 'work').percent, 100);
+test('ring counts each section and the whole day', () => {
+  const date = '2026-12-31';
+  const p = progress({ date, review: [], done: [{ section: 'Личное' }, { section: 'Работа' }],
+    tasks: [{ title: 'a', section: 'Личное', due: date }, { title: 'b', section: 'Поиск', due: '2026-12-30' }, { title: 'not today', section: 'Проекты' }] });
+  assert.deepEqual([p.closed, p.total, p.percent], [2, 4, 50]);
+  assert.deepEqual(p.areas.map(a => [a.name, a.closed, a.total]), [['Личное', 1, 2], ['Работа', 1, 1], ['Поиск', 0, 1], ['Проекты', 0, 0]]);
+});
+test('a task without a known section still counts, and an empty day is complete', () => {
+  assert.equal(progress({ date: '2026-12-31', tasks: [], review: [], done: [{ section: '' }] }).areas[0].closed, 1);
+  assert.equal(progress({ date: '2026-12-31', tasks: [], review: [], done: [] }).percent, 100);
 });
 test('due dates read as days left', () => {
   assert.equal(dueText('2027-01-01', '2026-12-31'), 'срок завтра');

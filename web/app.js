@@ -6,7 +6,7 @@
     box.replaceChildren(...items.map(build));
     if (!items.length) box.append(el('li', 'Пусто'));
   }
-  function details(t) { return el('small', [t.section, t.due && MyDaySections.dueText(t.due, latest.date), t.next].filter(Boolean).join(' · ')); }
+  function details(t) { return el('small', [tab === 'work' && t.section, t.due && MyDaySections.dueText(t.due, latest.date), t.next].filter(Boolean).join(' · ')); }
   function urgentLabel(task, today) {
     const reason = MyDaySections.urgency(task, today);
     const label = el('small', reason === 'Вручную' ? 'Срочно' : 'Срочно · ' + reason);
@@ -165,53 +165,44 @@
     return Number(h) * 60 + Number(m);
   }
   const euro = value => value.toLocaleString('ru-RU', { style: 'currency', currency: 'EUR' });
-  function stats(data, events, urgentLeft) {
-    const ring = document.getElementById('ring');
-    // An older server sends no list of closed tasks: show nothing rather than a wrong number.
-    ring.hidden = !Array.isArray(data.done);
-    if (!ring.hidden) {
-      const p = MyDaySections.progress(data.done, urgentLeft, tab);
-      document.getElementById('ring-arc').style.strokeDasharray = p.percent + ' 100';
-      document.getElementById('ring-arc').style.visibility = p.percent ? '' : 'hidden';
-      document.getElementById('ring-value').textContent = p.total ? p.percent + '%' : '✓';
-      document.getElementById('ring-note').textContent = p.total ? p.closed + ' из ' + p.total + ' сделано' : 'срочного нет';
-    }
-    const tiles = [];
-    const next = MyDaySections.nextEvent(events, romeMinutes());
-    if (next) {
-      const tile = el('div'); tile.className = 'tile';
-      tile.append(el('small', next.when), el('b', next.time + ' ' + next.title));
-      tiles.push(tile);
-    }
-    const money = tab === 'personal' && data.spending;
-    if (money) {
-      const tile = el('div'); tile.className = 'tile money';
-      const day = money.date === data.date ? 'Потрачено сегодня' : 'Потрачено ' + money.date.slice(8) + '.' + money.date.slice(5, 7);
-      tile.append(el('small', day), el('b', euro(money.day)), el('small', 'за месяц ' + euro(money.month)));
-      tiles.push(tile);
-    }
-    document.getElementById('tiles').replaceChildren(...tiles);
+  const AREA_ICONS = { 'Личное': 'M4 11 12 4l8 7M6 10v10h12V10', 'Проекты': 'M3 6h7l2 3h9v10H3Z', 'Работа': 'M4 8h16v11H4ZM9 8V5h6v3', 'Поиск': 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5' };
+  function vector(tag, attributes) {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attributes)) n.setAttribute(k, v);
+    return n;
   }
-  const AREA_ICONS = { 'Личное': 'M4 11 12 4l8 7M6 10v10h12V10', 'Проекты': 'M3 7h7l2 2h9v10H3Z', 'Работа': 'M4 8h16v11H4ZM9 8V5h6v3', 'Поиск': 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5' };
-  // Four sections around the ring: closed today against closed today plus still open.
-  function areas(data) {
-    const done = Array.isArray(data.done) ? data.done : [];
-    const open = [...data.tasks, ...data.review];
-    const chips = Array.isArray(data.done) ? ['Личное', 'Проекты', 'Работа', 'Поиск'] : [];
-    document.getElementById('areas').replaceChildren(...chips.map(name => {
-      const closed = done.filter(t => t.section === name).length;
-      const total = closed + open.filter(t => t.section === name).length;
-      const chip = el('div');
-      chip.className = 'area';
-      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      icon.setAttribute('viewBox', '0 0 24 24');
-      icon.setAttribute('aria-hidden', 'true');
-      path.setAttribute('d', AREA_ICONS[name]);
-      icon.append(path);
-      chip.append(icon, el('b', total ? Math.round(closed / total * 100) + '%' : '—'), el('small', name));
-      chip.setAttribute('aria-label', name + ': ' + (total ? 'сделано ' + closed + ' из ' + total : 'задач нет'));
+  // Four arcs, one per section, each filled by that section's own progress for the day.
+  function ring(data) {
+    const box = document.getElementById('ring');
+    // An older server sends no list of closed tasks: show nothing rather than a wrong number.
+    box.hidden = !Array.isArray(data.done);
+    if (box.hidden) return;
+    const p = MyDaySections.progress(data);
+    const SPAN = 72;
+    const arc = (i, length, className) => vector('circle', { cx: 60, cy: 60, r: 50, pathLength: 360, class: className,
+      'stroke-dasharray': length + ' 360', transform: 'rotate(' + (i * 90 - 90 - SPAN / 2) + ' 60 60)' });
+    document.getElementById('arcs').replaceChildren(...p.areas.flatMap((area, i) => [arc(i, SPAN, 'track'),
+      ...(area.closed ? [arc(i, SPAN * area.closed / area.total, 'arc')] : [])]));
+    const value = document.getElementById('ring-value');
+    value.textContent = p.total ? p.percent : '✓';
+    if (p.total) value.append(el('i', '%'));
+    document.getElementById('ring-note').textContent = !p.total ? 'срочного нет' : p.closed === p.total ? 'всё сделано' : p.closed + ' из ' + p.total;
+    document.getElementById('areas').replaceChildren(...p.areas.map(area => {
+      const chip = el('button'), icon = vector('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+      chip.type = 'button';
+      chip.className = area.total ? 'area' : 'area idle';
+      icon.append(vector('path', { d: AREA_ICONS[area.name] }));
+      chip.append(icon);
+      if (area.total) chip.append(el('b', area.percent + '%'));
+      chip.append(el('span', area.name));
+      chip.setAttribute('aria-label', area.name + ': ' + (area.total ? 'сделано ' + area.closed + ' из ' + area.total : 'срочного нет') + '. Показать раздел');
+      chip.onclick = () => selectTab(MyDaySections.taskTab({ section: area.name }));
       return chip;
     }));
+  }
+  let weekData = null;
+  function panel() {
+    if (latest) MyDayPortal.renderPanel(document.getElementById('week'), tab, latest, weekData);
   }
   function doneList(data) {
     const items = (Array.isArray(data.done) ? data.done : []).filter(t => MyDaySections.taskTab(t) === tab);
@@ -226,16 +217,18 @@
     const box = document.getElementById('events');
     const li = el('li'), minutes = romeMinutes();
     li.className = 'now';
-    li.append(el('span', 'Сейчас'), el('i'), el('span', String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')));
+    const next = MyDaySections.nextEvent(events, minutes);
+    li.append(el('span', next && next.when !== 'Сейчас' ? next.when.toLowerCase() : 'сейчас'), el('i'), el('span', String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')));
     box.insertBefore(li, box.children[events.filter(e => e.past).length] || null);
   }
   // Loaded beside the main screen and never blocks it; an older server simply shows no chart.
   async function week() {
-    const box = document.getElementById('week');
     try {
       const data = await session.run('getStats');
-      if (session.active()) MyDayPortal.renderWeek(box, data);
-    } catch (e) { box.hidden = true; }
+      if (!session.active()) return;
+      weekData = data;
+      panel();
+    } catch (e) {}
   }
   // Public forecast for Trento; only the city's coordinates are sent.
   async function weather() {
@@ -284,12 +277,13 @@
   }
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
   document.querySelectorAll('[data-period]').forEach(b => b.onclick = () => { period = b.dataset.period; renderStats(); });
-  document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => {
-    tab = b.dataset.tab;
+  document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => selectTab(b.dataset.tab));
+  function selectTab(name) {
+    tab = name;
     try { localStorage.setItem('tab', tab); } catch (e) {}
     mark();
     if (latest) render(latest);
-  });
+  }
   mark();
   MyDayPortal.renderServices({ calls: document.getElementById('view-calls'), approval: document.getElementById('view-approval') }, window.MY_DAY_CONFIG?.services);
   // A configured link is not evidence that any mail is waiting; never fabricate a count.
@@ -328,11 +322,12 @@
     const urgentList = document.getElementById('urgent');
     urgentList.hidden = urgent.length === 0;
     urgentList.replaceChildren(...urgent.map(task => row(task, data.date)));
-    stats(data, visible.events, cards.filter(c => c.urgent).length);
-    areas(data);
+    ring(data);
     doneList(data);
+    panel();
     list('events', visible.events, event);
     nowLine(visible.events);
+    if (!visible.events.length) { const none = el('li', 'Событий на сегодня нет'); none.className = 'none'; document.getElementById('events').replaceChildren(none); }
     list('tasks', tasks, task => row(task));
     list('review', review, task => row(task));
   }
@@ -365,7 +360,7 @@
   }
   addToggle.onclick = () => addPanel.hidden ? showAdd() : hideAdd();
   addCancel.onclick = hideAdd;
-  document.getElementById('quick').onclick = () => { if (addPanel.hidden) showAdd(); else addTitle.focus(); };
+
   function setSaving(value) {
     saving = value;
     [addSave, addCancel, addToggle, addTitle, addSection, addPriority, addDue].forEach(n => n.disabled = value);
@@ -403,7 +398,7 @@
     session.clear();
     flow++;
     latest = null;
-    statsData = null;
+    statsData = weekData = null;
     statsBox.replaceChildren();
     showView('today');
     dashboard.hidden = true;
@@ -416,7 +411,7 @@
     addToggle.setAttribute('aria-expanded', 'false');
     addMessage.textContent = '';
     requestId = '';
-    ['main', 'urgent', 'events', 'tasks', 'review', 'tiles', 'areas', 'done', 'week', 'weather'].forEach(id => document.getElementById(id).replaceChildren());
+    ['main', 'urgent', 'events', 'tasks', 'review', 'areas', 'arcs', 'done', 'week', 'weather'].forEach(id => document.getElementById(id).replaceChildren());
     state.textContent = 'Загрузка…';
     document.getElementById('day-count').textContent = '';
     ['week', 'done'].forEach(id => { document.getElementById(id).hidden = true; });

@@ -41,9 +41,9 @@
   }
   // Gradient ids must be unique inside one document.
   let gradients = 0;
-  function fade(picture, kind) {
+  function fade(picture, kind, height) {
     const id = 'fade' + (++gradients);
-    const defs = svg('defs', {}), g = svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+    const defs = svg('defs', {}), g = svg('linearGradient', height ? { id, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 0, y2: height } : { id, x1: 0, y1: 0, x2: 0, y2: 1 });
     g.append(svg('stop', { offset: '0', class: 'from ' + kind }), svg('stop', { offset: '1', class: 'to ' + kind }));
     defs.append(g);
     picture.append(defs);
@@ -57,11 +57,11 @@
     const picture = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': name + ': открытые и выполненные по дням' });
     for (const part of [0, 0.5, 1]) picture.append(svg('line', { x1: 0, x2: W, y1: y(max * part), y2: y(max * part), class: 'axis' }));
     for (const [values, kind, label] of [[open, 'open', 'открыто'], [done, 'done', 'выполнено']]) {
-      const paint = fade(picture, kind);
+      const paint = fade(picture, kind, H);
       values.forEach((v, i) => {
         if (v === null) return;
         if (i && values[i - 1] !== null) {
-          const area = svg('polygon', { points: [[x(i - 1), H - pad], [x(i - 1), y(values[i - 1])], [x(i), y(v)], [x(i), H - pad]].join(' '), class: 'area' });
+          const area = svg('polygon', { points: [[x(i - 1), H - pad], [x(i - 1), y(values[i - 1])], [x(i), y(v)], [x(i), H - pad]].join(' ') });
           area.setAttribute('fill', paint);
           picture.append(area, svg('line', { x1: x(i - 1), y1: y(values[i - 1]), x2: x(i), y2: y(v), class: 'line ' + kind }));
         }
@@ -77,46 +77,75 @@
     box.append(el('b', name), el('small', 'открыто ' + last(open) + ' · выполнено всего ' + last(done)), picture);
     return box;
   }
-  // Rounded bars for money. A day without data gets no bar; it is not drawn as zero.
-  function spendingBars(days, values, weekdays) {
-    const W = 300, H = 110, gap = days.length > 14 ? 2 : 8;
+  const lastDays = date => Array.from({ length: 7 }, (_, i) => new Date(Date.parse(date) - (6 - i) * 86400000).toISOString().slice(0, 10));
+  const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  // Rounded bars by day. A day without data gets a grey stub, never a zero.
+  function bars(name, days, values, kind, format) {
+    const few = days.length <= 7, W = 300, top = few ? 18 : 4, H = 112, gap = few ? 10 : 2;
     const max = Math.max(1, ...values.filter(v => v !== null));
-    const width = Math.min(34, (W - gap * (days.length - 1)) / days.length);
+    const width = Math.min(36, (W - gap * (days.length - 1)) / days.length);
     const left = (W - width * days.length - gap * (days.length - 1)) / 2;
-    const picture = svg('svg', { viewBox: '0 0 ' + W + ' ' + (H + 18), role: 'img', 'aria-label': 'Расходы по дням' });
-    const paint = fade(picture, 'money');
-    const step = Math.ceil(days.length / 7);
+    const picture = svg('svg', { viewBox: '0 0 ' + W + ' ' + (H + 20), role: 'img', class: 'bars ' + kind, 'aria-label': name });
+    const paint = fade(picture, kind + ' solid'), bright = fade(picture, kind + ' bright');
+    const label = (text, x, y, className) => { const n = svg('text', { x, y, class: className }); n.textContent = text; picture.append(n); };
     days.forEach((day, i) => {
-      const x = left + i * (width + gap), v = values[i];
-      picture.append(svg('rect', { x, y: 0, width, height: H, rx: Math.min(7, width / 2), class: 'slot' }));
-      if (v !== null) {
-        const h = v ? Math.max(4, H * v / max) : 2;
-        const bar = svg('rect', { x, y: H - h, width, height: h, rx: Math.min(7, width / 2, h / 2), class: i === days.length - 1 ? 'bar today' : 'bar' });
-        bar.setAttribute('fill', paint);
-        const title = svg('title', {});
-        title.textContent = short(day) + ': ' + euro(v);
-        bar.append(title);
-        picture.append(bar);
-      }
-      if ((days.length - 1 - i) % step === 0) {
-        const text = svg('text', { x: x + width / 2, y: H + 14, class: 'tick' });
-        text.textContent = weekdays ? ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][new Date(day).getUTCDay()] : day.slice(8);
-        picture.append(text);
-      }
+      const x = left + i * (width + gap), v = values[i], last = i === days.length - 1;
+      const h = v === null ? 5 : Math.max(3, (H - top) * v / max);
+      const bar = svg('rect', { x, y: H - h, width, height: h, rx: Math.min(6, width / 2, h / 2), class: v === null ? 'none' : 'bar' });
+      if (v !== null) bar.setAttribute('fill', last ? bright : paint);
+      const title = svg('title', {});
+      title.textContent = short(day) + ': ' + (v === null ? 'нет данных' : format(v));
+      bar.append(title);
+      picture.append(bar);
+      if (few && v !== null) label(Math.round(v), x + width / 2, H - h - 5, last ? 'value now' : 'value');
+      if (few || (days.length - 1 - i) % 5 === 0) label(few ? WEEKDAYS[new Date(day).getUTCDay()] : day.slice(8), x + width / 2, H + 15, last ? 'tick now' : 'tick');
     });
-    const box = el('div', undefined, 'card spend');
-    const known = values.filter(v => v !== null).length;
-    box.append(el('small', known ? short(days[0]) + '–' + short(days[days.length - 1]) + ' · максимум за день ' + euro(max) : 'За эти дни расходы не записаны.'), picture);
+    return picture;
+  }
+  function spendingBars(days, values) {
+    const box = el('div', undefined, 'card panel');
+    const known = values.filter(v => v !== null);
+    box.append(el('small', known.length ? short(days[0]) + '–' + short(days[days.length - 1]) + ' · больше всего за день ' + euro(Math.max(...known)) : 'За эти дни расходы не записаны.'));
+    if (known.length) box.append(bars('Расходы по дням', days, values, 'money', euro));
     return box;
   }
-  // Last seven days of spending for the «Сегодня» screen. Unknown days stay empty.
-  function renderWeek(box, data) {
-    const days = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(data.date) - (6 - i) * 86400000).toISOString().slice(0, 10));
-    const values = days.map(d => (Number.isFinite(data.spending?.[d]) ? data.spending[d] : null));
-    box.hidden = values.every(v => v === null);
-    if (box.hidden) return box.replaceChildren();
-    const chartBox = spendingBars(days, values, true);
-    box.replaceChildren(el('h2', 'Расходы за неделю'), ...chartBox.childNodes);
+  // Panel on «Сегодня»: money for the personal tab, closed work and replies for the work tab.
+  // today comes with the main screen; stats may arrive later or never.
+  function renderPanel(box, tab, today, stats) {
+    const nodes = [];
+    const head = (label, value, note) => {
+      const text = el('div');
+      text.append(el('small', label), el('b', value));
+      const line = el('div', undefined, 'panel-head');
+      line.append(text);
+      if (note) line.append(el('small', note));
+      nodes.push(line);
+    };
+    const days = lastDays(today.date);
+    const draw = (name, values, kind, format) => { if (values.some(v => v !== null)) nodes.push(bars(name, days, values, kind, format)); };
+    const number = v => (Number.isFinite(v) ? v : null);
+    if (tab === 'personal' && today.spending) {
+      const m = today.spending;
+      head(m.date === today.date ? 'Потрачено сегодня' : 'Потрачено ' + short(m.date), euro(m.day), 'за месяц ' + euro(m.month));
+      if (stats) draw('Расходы за 7 дней', days.map(d => number(stats.spending?.[d])), 'money', euro);
+    }
+    if (tab === 'work' && stats && stats.snapshots.length) {
+      const closed = days.map(d => number(stats.snapshots.find(s => s.date === d)?.newTasks));
+      const known = closed.filter(v => v !== null);
+      if (known.length) head('Закрыто задач за 7 дней', String(known.reduce((a, b) => a + b, 0)), known.length < 7 ? 'данные за ' + known.length + ' из 7 дн.' : 'все разделы');
+      draw('Закрыто задач по дням', closed, 'accent', String);
+      const v = stats.snapshots[stats.snapshots.length - 1].values;
+      for (const [label, part, all] of [['Отклики', v.applied, v.vacancies], ['HANDOFF', v.hDone, v.hTotal]]) {
+        if (!Number.isFinite(part) || !Number.isFinite(all) || !all) continue;
+        const line = el('div', undefined, 'goal'), track = el('i'), fill = el('i');
+        fill.style.width = Math.min(100, part / all * 100) + '%';
+        track.append(fill);
+        line.append(el('span', label), el('b', part + ' из ' + all), track);
+        nodes.push(line);
+      }
+    }
+    box.hidden = !nodes.length;
+    box.replaceChildren(...nodes);
   }
   // Horizontal bars share one scale inside a card.
   function meters(list, values) {
@@ -155,7 +184,7 @@
   function renderStats(box, data, period) {
     const summary = root.MyDayReport.summarize(data, period);
     const spend = summary.spending;
-    const days = period === 'day' ? Array.from({ length: 7 }, (_, i) => new Date(Date.parse(data.date) - (6 - i) * 86400000).toISOString().slice(0, 10)) : summary.days;
+    const days = period === 'day' ? lastDays(data.date) : summary.days;
     const money = tile(period === 'day' ? 'Сегодня' : period === 'week' ? 'Неделя с понедельника' : 'Месяц с 1-го', euro(spend.total), coverage(spend));
     money.classList.add('money');
     const nodes = [el('h2', 'Расходы'), grid([money]),
@@ -209,6 +238,6 @@
       boxes[view].append(card);
     }
   }
-  root.MyDayPortal = { renderStats, renderServices, renderWeek };
+  root.MyDayPortal = { renderStats, renderServices, renderPanel };
 })(window);
 

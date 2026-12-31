@@ -53,11 +53,18 @@
       other: next.filter(card => !card.urgent).map(card => card.id)
     };
   }
-  // Ring: closed today against closed today plus what is still urgent.
-  function progress(done, urgentLeft, tab) {
-    const closed = done.filter(task => taskTab(task) === (tab === 'work' ? 'work' : 'personal')).length;
-    const total = closed + urgentLeft;
-    return { closed, total, percent: total ? Math.round(closed / total * 100) : 100 };
+  // Ring: for every section, closed today against closed today plus what is still urgent.
+  const AREAS = ['Личное', 'Работа', 'Поиск', 'Проекты'];
+  function progress(data) {
+    const area = task => AREAS.find(name => normalize(name) === normalize(task.section)) || 'Личное';
+    const urgent = [...data.tasks, ...data.review].filter(task => urgency(task, data.date));
+    const count = (list, name) => list.filter(task => area(task) === name).length;
+    const share = (closed, total) => ({ closed, total, percent: total ? Math.round(closed / total * 100) : 100 });
+    const areas = AREAS.map(name => {
+      const closed = count(data.done, name);
+      return { name, ...share(closed, closed + count(urgent, name)) };
+    });
+    return { areas, ...share(data.done.length, data.done.length + urgent.length) };
   }
   function daysLeft(due, today) {
     return due ? Math.round((Date.parse(due) - Date.parse(today)) / 86400000) : NaN;
