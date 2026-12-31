@@ -157,6 +157,8 @@
     return li;
   }
   let tab = 'personal', latest = null;
+  let view = 'today', period = 'day', statsData = null;
+  const statsBox = document.getElementById('stats');
   try { tab = localStorage.getItem('tab') === 'work' ? 'work' : 'personal'; } catch (e) {}
   function romeMinutes() {
     const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).split(':');
@@ -205,8 +207,38 @@
     document.querySelectorAll('nav button[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
     document.body.dataset.tab = tab;
     const hour = romeMinutes() / 60;
-    document.getElementById('title').textContent = hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
+    const names = { stats: 'Статистика', calls: 'Звонки', approval: 'На подтверждение' };
+    document.getElementById('title').textContent = names[view] || (hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер');
   }
+  // Portal views. «Сегодня» is the previous screen; its bottom bar belongs only to it.
+  function showView(name) {
+    view = name;
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    ['today', 'stats', 'calls', 'approval'].forEach(v => { document.getElementById('view-' + v).hidden = v !== view; });
+    document.querySelector('nav').hidden = view !== 'today';
+    mark();
+    if (view === 'stats') loadStats();
+  }
+  function renderStats() {
+    document.querySelectorAll('[data-period]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.period === period)));
+    if (statsData) MyDayPortal.renderStats(statsBox, statsData, period);
+  }
+  async function loadStats() {
+    if (busy || !session.active()) return;
+    if (statsData) return renderStats();
+    statsBox.replaceChildren(el('p', 'Загрузка…'));
+    try {
+      const data = await mutate('getStats');
+      if (!session.active()) return;
+      statsData = data;
+      renderStats();
+    } catch (e) {
+      // An older server has no statistics yet; the rest of the app keeps working.
+      if (session.active()) statsBox.replaceChildren(el('p', 'Статистика пока недоступна. Возможно, сервер ещё не обновлён. ' + e.message));
+    }
+  }
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
+  document.querySelectorAll('[data-period]').forEach(b => b.onclick = () => { period = b.dataset.period; renderStats(); });
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => {
     tab = b.dataset.tab;
     try { localStorage.setItem('tab', tab); } catch (e) {}
@@ -214,6 +246,7 @@
     if (latest) render(latest);
   });
   mark();
+  MyDayPortal.renderServices({ calls: document.getElementById('view-calls'), approval: document.getElementById('view-approval') }, window.MY_DAY_CONFIG?.services);
   function render(data) {
     if (!session.active()) return;
     latest = data;
@@ -318,6 +351,9 @@
     session.clear();
     flow++;
     latest = null;
+    statsData = null;
+    statsBox.replaceChildren();
+    showView('today');
     dashboard.hidden = true;
     welcome.hidden = false;
     logout.hidden = refresh.hidden = true;
@@ -352,6 +388,8 @@
       dashboard.hidden = false;
       welcome.hidden = true;
       sessionMessage.textContent = '';
+      statsData = null;
+      if (view === 'stats') await loadStats();
     } catch (e) { fail(e); if (session.active() && dashboard.hidden) sessionMessage.textContent = e.message; }
   }
   logout.onclick = () => { if (!busy) clearScreen('Вы вышли.'); };

@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const SCOPES = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/calendar.readonly'];
-  const METHODS = new Set(['getToday', 'markDone', 'addTask', 'arrange']);
+  const METHODS = new Set(['getToday', 'markDone', 'addTask', 'arrange', 'getStats']);
   function configured(c) {
     return !!c && /^[\w.-]+\.apps\.googleusercontent\.com$/.test(c.clientId) && /^[A-Za-z0-9_-]{20,}$/.test(c.deploymentId);
   }
@@ -41,8 +41,8 @@
         throw new Error(detail?.errorMessage || 'Операцию Google не удалось выполнить.');
       }
       const result = data.response?.result;
-      if (!data.done || !result || typeof result.date !== 'string' || !Array.isArray(result.events) ||
-          !Array.isArray(result.tasks) || !Array.isArray(result.review)) throw new Error('Некорректный ответ Google. Проверьте состояние задачи перед повтором.');
+      const lists = method === 'getStats' ? ['snapshots'] : ['events', 'tasks', 'review'];
+      if (!data.done || !result || typeof result.date !== 'string' || !lists.every(k => Array.isArray(result[k]))) throw new Error('Некорректный ответ Google. Проверьте состояние задачи перед повтором.');
       return result;
     }
     return { authorize, active, clear, run };
