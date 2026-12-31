@@ -192,24 +192,43 @@
     }
     document.getElementById('tiles').replaceChildren(...tiles);
   }
-  // Open tasks of the current tab by section, plus what was closed today.
-  function balance(data) {
-    const box = document.getElementById('balance');
-    const count = items => items.filter(t => MyDaySections.taskTab(t) === tab).reduce((m, t) => m.set(t.section || 'Без раздела', (m.get(t.section || 'Без раздела') || 0) + 1), new Map());
-    const open = count(data.tasks), done = count(Array.isArray(data.done) ? data.done : []);
-    const names = [...new Set([...open.keys(), ...done.keys()])];
-    const max = Math.max(1, ...names.map(n => (open.get(n) || 0) + (done.get(n) || 0)));
-    box.hidden = !names.length;
-    box.replaceChildren(el('h2', 'Нагрузка по разделам'), ...names.map(name => {
-      const line = el('div'), track = el('i'), closed = el('i'), left = el('i');
-      line.className = 'meter';
-      closed.className = 'closed';
-      closed.style.width = (done.get(name) || 0) / max * 100 + '%';
-      left.style.width = (open.get(name) || 0) / max * 100 + '%';
-      track.append(closed, left);
-      line.append(el('span', name), el('b', 'открыто ' + (open.get(name) || 0) + (done.get(name) ? ' · сегодня +' + done.get(name) : '')), track);
-      return line;
+  // Four sections around the ring: closed today against closed today plus still open.
+  function areas(data) {
+    const done = Array.isArray(data.done) ? data.done : [];
+    const open = [...data.tasks, ...data.review];
+    const chips = Array.isArray(data.done) ? ['Личное', 'Проекты', 'Работа', 'Поиск'] : [];
+    document.getElementById('areas').replaceChildren(...chips.map(name => {
+      const closed = done.filter(t => t.section === name).length;
+      const total = closed + open.filter(t => t.section === name).length;
+      const chip = el('div');
+      chip.className = 'area';
+      chip.append(el('b', total ? Math.round(closed / total * 100) + '%' : '—'), el('small', name));
+      chip.setAttribute('aria-label', name + ': ' + (total ? 'сделано ' + closed + ' из ' + total : 'задач нет'));
+      return chip;
     }));
+  }
+  function doneList(data) {
+    const items = (Array.isArray(data.done) ? data.done : []).filter(t => MyDaySections.taskTab(t) === tab);
+    const box = document.getElementById('done');
+    box.hidden = document.getElementById('done-title').hidden = !items.length;
+    box.replaceChildren(...items.map(t => { const li = el('li'); li.append(el('span', t.title)); return li; }));
+  }
+  // A marker between what has passed and what is ahead.
+  function nowLine(events) {
+    if (!events.length) return;
+    const box = document.getElementById('events');
+    const li = el('li'), minutes = romeMinutes();
+    li.className = 'now';
+    li.append(el('span', 'Сейчас'), el('i'), el('span', String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')));
+    box.insertBefore(li, box.children[events.filter(e => e.past).length] || null);
+  }
+  // Loaded beside the main screen and never blocks it; an older server simply shows no chart.
+  async function week() {
+    const box = document.getElementById('week');
+    try {
+      const data = await session.run('getStats');
+      if (session.active()) MyDayPortal.renderWeek(box, data);
+    } catch (e) { box.hidden = true; }
   }
   // Public forecast for Trento; only the city's coordinates are sent.
   async function weather() {
@@ -303,8 +322,10 @@
     urgentList.hidden = urgent.length === 0;
     urgentList.replaceChildren(...urgent.map(task => row(task, data.date)));
     stats(data, visible.events, cards.filter(c => c.urgent).length);
-    balance(data);
+    areas(data);
+    doneList(data);
     list('events', visible.events, event);
+    nowLine(visible.events);
     list('tasks', tasks, task => row(task));
     list('review', review, task => row(task));
   }
@@ -387,8 +408,9 @@
     addToggle.setAttribute('aria-expanded', 'false');
     addMessage.textContent = '';
     requestId = '';
-    ['main', 'urgent', 'events', 'tasks', 'review', 'tiles', 'balance', 'weather'].forEach(id => document.getElementById(id).replaceChildren());
+    ['main', 'urgent', 'events', 'tasks', 'review', 'tiles', 'areas', 'done', 'week', 'weather'].forEach(id => document.getElementById(id).replaceChildren());
     state.textContent = 'Загрузка…';
+    ['week', 'done', 'done-title'].forEach(id => { document.getElementById(id).hidden = true; });
     sessionMessage.textContent = message;
   }
   function fail(e) {
@@ -408,6 +430,7 @@
       if (!session.active()) return;
       render(data);
       weather();
+      week();
       dashboard.hidden = false;
       welcome.hidden = true;
       sessionMessage.textContent = '';

@@ -201,8 +201,6 @@ h2 { font-weight: 600; }
 .card li.urgent-card { background: rgba(201,133,134,.13); }
 .card li .urgent-toggle[aria-pressed="true"] { background: var(--rose); color: #1c0f10; }
 
-#balance { padding: 14px 16px; margin-bottom: 14px; }
-#balance h2 { margin: 0 0 4px; font-size: 15px; }
 .meters li, .meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding: 9px 0; }
 .meters li { min-height: 0; }
 .meters li > span, .meter > span { min-width: 0; }
@@ -223,3 +221,44 @@ h2 { font-weight: 600; }
 .to.money { stop-color: var(--money); stop-opacity: .45; }
 .chart .line { stroke-width: 2.5; stroke-linecap: round; }
 #version { margin: 0 0 2px; font-size: 11px; line-height: 1.2; opacity: .8; }
+
+/* «Сегодня»: figures on top, a hero ring over a night landscape, then the day. */
+#tiles { margin-bottom: 12px; }
+#tiles .tile { padding: 10px 12px; }
+.hero { position: relative; margin: 0 -16px 14px; padding: 34px 16px 40px; overflow: hidden;
+  background: radial-gradient(1px 1px at 12% 16%, #fff8, transparent 2px), radial-gradient(1px 1px at 84% 10%, #fff7, transparent 2px), radial-gradient(1px 1px at 68% 26%, #fff5, transparent 2px), radial-gradient(1px 1px at 24% 38%, #fff5, transparent 2px), radial-gradient(1px 1px at 92% 44%, #fff6, transparent 2px), radial-gradient(1px 1px at 42% 7%, #fff6, transparent 2px), radial-gradient(ellipse 70% 46% at 50% 74%, var(--strong), transparent 100%); }
+.land { position: absolute; left: 0; bottom: 0; width: 100%; height: 46%; }
+.land .far { fill: var(--strong); opacity: .42; }
+.land .mid { fill: var(--glow); opacity: .92; }
+.land .near { fill: var(--bg); }
+#ring { width: min(218px, 58vw); height: min(218px, 58vw); margin: 0 auto; z-index: 1; }
+#ring::before { background: radial-gradient(circle, var(--bg) 40%, transparent 100%); box-shadow: 0 0 60px var(--strong), inset 0 0 30px var(--glow); }
+#ring svg { filter: none; }
+#ring-arc { stroke: var(--to); }
+#ring > div { filter: none; }
+.area { position: absolute; z-index: 2; display: flex; align-items: baseline; gap: 5px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(10,12,13,.82); white-space: nowrap; }
+.area b { font-size: 13px; }
+.area small { margin: 0; font-size: 12px; }
+.area:nth-child(1) { top: 16px; left: 50%; transform: translateX(-50%); }
+.area:nth-child(2), .area:nth-child(3) { top: calc(34px + min(109px, 29vw)); transform: translateY(-50%); flex-direction: column; align-items: center; gap: 0; }
+.area:nth-child(2) { left: 8px; }
+.area:nth-child(3) { right: 8px; }
+.area:nth-child(4) { top: calc(34px + min(218px, 58vw) - 14px); left: 50%; transform: translateX(-50%); }
+.day { padding: 12px 14px 6px; margin-bottom: 12px; }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.card-head h2 { margin: 0 0 4px; font-size: 16px; }
+.day li { min-height: 44px; }
+#events b::after { display: none; }
+#events li:not(.now)::before { content: ""; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--from); }
+#events li.past::before { background: var(--from); }
+#events li.past span { text-decoration: line-through; }
+#events li:not(.now) b { order: 1; margin-left: auto; font-weight: 500; color: var(--mute); }
+.day li.now { min-height: 30px; gap: 8px; font-size: 12px; color: var(--accent); border: 0; }
+.now i { flex: 1; height: 1px; background: var(--accent); opacity: .6; }
+.day li.now + li { border-top: 0; }
+#week { padding: 14px; margin: 0 0 12px; }
+#week h2 { margin: 0 0 2px; font-size: 16px; }
+.spend .bar { opacity: .72; }
+.spend .bar.today { opacity: 1; }
+#done li::before { content: "✓"; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--from); color: #101412; font-weight: 800; font-size: 13px; }
+#done span { color: var(--mute); text-decoration: line-through; }

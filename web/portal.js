@@ -78,7 +78,7 @@
     return box;
   }
   // Rounded bars for money. A day without data gets no bar; it is not drawn as zero.
-  function spendingBars(days, values) {
+  function spendingBars(days, values, weekdays) {
     const W = 300, H = 110, gap = days.length > 14 ? 2 : 8;
     const max = Math.max(1, ...values.filter(v => v !== null));
     const width = Math.min(34, (W - gap * (days.length - 1)) / days.length);
@@ -91,7 +91,7 @@
       picture.append(svg('rect', { x, y: 0, width, height: H, rx: Math.min(7, width / 2), class: 'slot' }));
       if (v !== null) {
         const h = v ? Math.max(4, H * v / max) : 2;
-        const bar = svg('rect', { x, y: H - h, width, height: h, rx: Math.min(7, width / 2, h / 2), class: 'bar' });
+        const bar = svg('rect', { x, y: H - h, width, height: h, rx: Math.min(7, width / 2, h / 2), class: i === days.length - 1 ? 'bar today' : 'bar' });
         bar.setAttribute('fill', paint);
         const title = svg('title', {});
         title.textContent = short(day) + ': ' + euro(v);
@@ -100,7 +100,7 @@
       }
       if ((days.length - 1 - i) % step === 0) {
         const text = svg('text', { x: x + width / 2, y: H + 14, class: 'tick' });
-        text.textContent = day.slice(8);
+        text.textContent = weekdays ? ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][new Date(day).getUTCDay()] : day.slice(8);
         picture.append(text);
       }
     });
@@ -108,6 +108,15 @@
     const known = values.filter(v => v !== null).length;
     box.append(el('small', known ? short(days[0]) + '–' + short(days[days.length - 1]) + ' · максимум за день ' + euro(max) : 'За эти дни расходы не записаны.'), picture);
     return box;
+  }
+  // Last seven days of spending for the «Сегодня» screen. Unknown days stay empty.
+  function renderWeek(box, data) {
+    const days = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(data.date) - (6 - i) * 86400000).toISOString().slice(0, 10));
+    const values = days.map(d => (Number.isFinite(data.spending?.[d]) ? data.spending[d] : null));
+    box.hidden = values.every(v => v === null);
+    if (box.hidden) return box.replaceChildren();
+    const chartBox = spendingBars(days, values, true);
+    box.replaceChildren(el('h2', 'Расходы за неделю'), ...chartBox.childNodes);
   }
   // Horizontal bars share one scale inside a card.
   function meters(list, values) {
@@ -200,6 +209,6 @@
       boxes[view].append(card);
     }
   }
-  root.MyDayPortal = { renderStats, renderServices };
+  root.MyDayPortal = { renderStats, renderServices, renderWeek };
 })(window);
 
