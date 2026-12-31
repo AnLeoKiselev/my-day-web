@@ -9,6 +9,7 @@
   const SERVICES = [
     ['calls', 'trainer', 'Тренажёр', 'Ролевой разговор на русском прямо в браузере, без оператора и без обычного телефонного звонка.', 'Открыть тренажёр'],
     ['calls', 'call', 'Позвонить', 'Обычный телефонный звонок через Pronto. Отключено, пока не готов оператор.', 'Открыть звонки'],
+    ['calls', 'translator', 'Переводчик', 'Разговор с переводом русский ↔ итальянский. Отдельный режим, пока не подключён.', 'Открыть переводчик'],
     ['approval', 'approval', 'На подтверждение', 'Письма ждут вашего решения в отдельной закрытой странице. Здесь ничего не отправляется.', 'Открыть согласование']
   ];
   function el(tag, text, className) {
@@ -108,6 +109,9 @@
       el('h2', 'Впервые закрыто за период'),
       grid([tile('Задачи (T-ID)', show(summary.newTasks.total), coverage(summary.newTasks)),
         tile('HANDOFF (H-ID)', show(summary.newHandoffs.total), coverage(summary.newHandoffs))]),
+      el('h2', 'Подтверждённое накопительно'),
+      grid([tile('Задачи (T-ID)', show(latest.cumulativeTasks), 'С первого снимка, включая исходные закрытые'),
+        tile('HANDOFF (H-ID)', show(latest.cumulativeHandoffs), 'С первого снимка, включая исходные закрытые')]),
       el('small', 'Списки могут пересекаться, поэтому не складываются.'),
       el('h2', 'Задачи сейчас'),
       grid([tile('Открыто (backlog)', show(v.open)), tile('Просрочено', show(v.overdue)),
@@ -142,3 +146,4 @@
   }
   root.MyDayPortal = { renderStats, renderServices };
 })(window);
+

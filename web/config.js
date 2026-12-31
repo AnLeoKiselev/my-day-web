@@ -6,6 +6,8 @@ window.MY_DAY_CONFIG = Object.freeze({
   services: Object.freeze({
     trainer: Object.freeze({ url: '', verified: false }),
     call: Object.freeze({ url: '', verified: false }),
+    translator: Object.freeze({ url: '', verified: false }),
     approval: Object.freeze({ url: '', verified: false })
   })
 });
+
