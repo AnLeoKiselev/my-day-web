@@ -10,9 +10,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          for url in https://www.trentinotrasporti.it/opendata/google_transit_urbano_tte.zip https://proxy.busone.app/trentino/gtfs.zip; do
-            curl --fail --location --retry 2 --max-time 90 -o /tmp/gtfs.zip "$url" && unzip -oq /tmp/gtfs.zip -d /tmp/gtfs && break
-          done
-          node tools/build-bus-data.js /tmp/gtfs web/bus-net.json
-          node tools/road-shapes.js web/bus-net.json
+          node tools/build-walk.js web/bus-walk.json
           node tools/dump.cjs
