@@ -41,6 +41,7 @@ window.initMap&&window.initMap();`;
     await page.goto(`http://127.0.0.1:${server.address().port}/bus.html`);
     await page.evaluate(() => localStorage.setItem('bus-config', JSON.stringify({ key: 'CHECK' })));
     await page.reload();
+    for (let i = 0; i < 60 && !(await page.locator('#switch button').count()); i++) { await page.clock.runFor(1000); await new Promise(r => setTimeout(r, 500)); }
     await page.clock.runFor(8000);
     const buttons = await page.locator('#switch button').allInnerTexts();
     for (const name of buttons) {
