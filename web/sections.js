@@ -53,7 +53,34 @@
       other: next.filter(card => !card.urgent).map(card => card.id)
     };
   }
-  const api = { taskTab, eventTab, forTab, urgency, splitUrgent, arrangement };
+  // Ring: closed today against closed today plus what is still urgent.
+  function progress(done, urgentLeft, tab) {
+    const closed = done.filter(task => taskTab(task) === (tab === 'work' ? 'work' : 'personal')).length;
+    const total = closed + urgentLeft;
+    return { closed, total, percent: total ? Math.round(closed / total * 100) : 100 };
+  }
+  function daysLeft(due, today) {
+    return due ? Math.round((Date.parse(due) - Date.parse(today)) / 86400000) : NaN;
+  }
+  function dueText(due, today) {
+    const n = daysLeft(due, today);
+    if (n === 0) return 'срок сегодня';
+    if (n === 1) return 'срок завтра';
+    if (n === 2 || n === 3) return 'срок через ' + n + ' дня';
+    return due ? 'срок ' + due.split('-').reverse().join('.') : '';
+  }
+  // Events carry only a start time (HH:mm, Rome) and a "past" flag.
+  function nextEvent(events, minutesNow) {
+    const timed = events.filter(e => !e.past && /^\d\d:\d\d$/.test(e.time))
+      .map(e => ({ ...e, wait: Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3)) - minutesNow }))
+      .sort((a, b) => a.wait - b.wait);
+    const e = timed[0];
+    if (!e) return null;
+    const when = e.wait <= 0 ? 'Сейчас' : e.wait < 60 ? 'Через ' + e.wait + ' мин'
+      : 'Через ' + Math.floor(e.wait / 60) + ' ч ' + (e.wait % 60) + ' мин';
+    return { when, time: e.time, title: e.title };
+  }
+  const api = { taskTab, eventTab, forTab, urgency, splitUrgent, arrangement, progress, dueText, nextEvent };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MyDaySections = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

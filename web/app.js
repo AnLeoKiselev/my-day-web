@@ -6,7 +6,7 @@
     box.replaceChildren(...items.map(build));
     if (!items.length) box.append(el('li', 'Пусто'));
   }
-  function details(t) { return el('small', [t.section, t.due && 'срок ' + t.due.split('-').reverse().join('.'), t.next].filter(Boolean).join(' · ')); }
+  function details(t) { return el('small', [t.section, t.due && MyDaySections.dueText(t.due, latest.date), t.next].filter(Boolean).join(' · ')); }
   function urgentLabel(task, today) {
     const reason = MyDaySections.urgency(task, today);
     const label = el('small', reason === 'Вручную' ? 'Срочно' : 'Срочно · ' + reason);
@@ -158,9 +158,54 @@
   }
   let tab = 'personal', latest = null;
   try { tab = localStorage.getItem('tab') === 'work' ? 'work' : 'personal'; } catch (e) {}
+  function romeMinutes() {
+    const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).split(':');
+    return Number(h) * 60 + Number(m);
+  }
+  const euro = value => value.toLocaleString('ru-RU', { style: 'currency', currency: 'EUR' });
+  function stats(data, events, urgentLeft) {
+    const ring = document.getElementById('ring');
+    // An older server sends no list of closed tasks: show nothing rather than a wrong number.
+    ring.hidden = !Array.isArray(data.done);
+    if (!ring.hidden) {
+      const p = MyDaySections.progress(data.done, urgentLeft, tab);
+      document.getElementById('ring-arc').style.strokeDasharray = p.percent + ' 100';
+      document.getElementById('ring-arc').style.visibility = p.percent ? '' : 'hidden';
+      document.getElementById('ring-value').textContent = p.total ? p.percent + '%' : '✓';
+      document.getElementById('ring-note').textContent = p.total ? p.closed + ' из ' + p.total + ' сделано' : 'срочного нет';
+    }
+    const tiles = [];
+    const next = MyDaySections.nextEvent(events, romeMinutes());
+    if (next) {
+      const tile = el('div'); tile.className = 'tile';
+      tile.append(el('small', next.when), el('b', next.time + ' ' + next.title));
+      tiles.push(tile);
+    }
+    const money = tab === 'personal' && data.spending;
+    if (money) {
+      const tile = el('div'); tile.className = 'tile money';
+      const day = money.date === data.date ? 'Потрачено сегодня' : 'Потрачено ' + money.date.slice(8) + '.' + money.date.slice(5, 7);
+      tile.append(el('small', day), el('b', euro(money.day)), el('small', 'за месяц ' + euro(money.month)));
+      tiles.push(tile);
+    }
+    document.getElementById('tiles').replaceChildren(...tiles);
+  }
+  // Public forecast for Trento; only the city's coordinates are sent.
+  async function weather() {
+    const box = document.getElementById('weather');
+    try {
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=46.07&longitude=11.12&current=temperature_2m,weather_code', { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      const now = (await r.json()).current;
+      const c = now.weather_code;
+      const sky = c === 0 ? 'ясно' : c <= 3 ? 'облачно' : c <= 48 ? 'туман' : c <= 67 ? 'дождь' : c <= 77 ? 'снег' : c <= 82 ? 'ливень' : c <= 86 ? 'снег' : 'гроза';
+      box.replaceChildren(el('b', Math.round(now.temperature_2m) + '°'), el('small', 'Тренто, ' + sky));
+    } catch (e) { box.replaceChildren(); }
+  }
   function mark() {
     document.querySelectorAll('nav button[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
-    document.getElementById('title').textContent = tab === 'work' ? 'Работа' : 'Личное';
+    document.body.dataset.tab = tab;
+    const hour = romeMinutes() / 60;
+    document.getElementById('title').textContent = hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
   }
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => {
     tab = b.dataset.tab;
@@ -202,6 +247,7 @@
     const urgentList = document.getElementById('urgent');
     urgentList.hidden = urgent.length === 0;
     urgentList.replaceChildren(...urgent.map(task => row(task, data.date)));
+    stats(data, visible.events, cards.filter(c => c.urgent).length);
     list('events', visible.events, event);
     list('tasks', tasks, task => row(task));
     list('review', review, task => row(task));
@@ -282,7 +328,7 @@
     addToggle.setAttribute('aria-expanded', 'false');
     addMessage.textContent = '';
     requestId = '';
-    ['main', 'urgent', 'events', 'tasks', 'review'].forEach(id => document.getElementById(id).replaceChildren());
+    ['main', 'urgent', 'events', 'tasks', 'review', 'tiles', 'weather'].forEach(id => document.getElementById(id).replaceChildren());
     state.textContent = 'Загрузка…';
     sessionMessage.textContent = message;
   }
@@ -302,6 +348,7 @@
       const data = await mutate('getToday');
       if (!session.active()) return;
       render(data);
+      weather();
       dashboard.hidden = false;
       welcome.hidden = true;
       sessionMessage.textContent = '';

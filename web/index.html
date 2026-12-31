@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://script.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://script.googleapis.com https://api.open-meteo.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#eef0f6">
+<meta name="theme-color" content="#0b0d0e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=onetap">
+<link rel="stylesheet" href="style.css?v=glow">
 <title>Мой день</title>
 </head>
 <body>
@@ -17,7 +17,8 @@
 <main id="dashboard" hidden>
 <header>
 <div><p id="state">Загрузка…</p>
-<h1 id="title">Личное</h1></div>
+<h1 id="title">Мой день</h1></div>
+<div id="weather"></div>
 <button id="refresh" type="button" aria-label="Обновить экран" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.4M20 5v6h-6"/></svg></button>
 </header>
 <form id="add-panel" hidden>
@@ -31,6 +32,8 @@
   <div class="actions"><button id="add-cancel" type="button">Отмена</button><button id="add-save" type="submit">Добавить</button></div>
   <p id="add-message" role="status" aria-live="polite"></p>
 </form>
+<div id="ring" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="50"/><circle id="ring-arc" cx="60" cy="60" r="50" pathLength="100" transform="rotate(-90 60 60)"/></svg><div><b id="ring-value"></b><small id="ring-note"></small></div></div>
+<div id="tiles"></div>
 <section id="main" hidden></section>
 <ul id="urgent" class="card" aria-label="Другие срочные задачи" hidden></ul>
 <h2>День по времени</h2><ul id="events" class="card"></ul>
@@ -44,9 +47,9 @@
 </main>
 <section id="session"><button id="login" disabled>Войти через Google</button><button id="logout" hidden>Выйти</button><p id="session-message" role="status">Проверяем настройки…</p></section>
 <script src="config.js"></script>
-<script src="api.js?v=onetap"></script>
-<script src="sections.js?v=onetap"></script>
-<script src="app.js?v=onetap"></script>
+<script src="api.js?v=glow"></script>
+<script src="sections.js?v=glow"></script>
+<script src="app.js?v=glow"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>
