@@ -48,7 +48,7 @@ window.initMap&&window.initMap();`;
       await page.locator('#switch button', { hasText: name }).click();
       await page.clock.runFor(6000);
       console.log(`\n== ${place} / ${name}`);
-      console.log('heading:', (await page.locator('#heading').innerText()).replace(/\n/g, ' '));
+      console.log('switch:', (await page.locator('#switch button').allInnerTexts()).join(', '));
       console.log('cards:', (await page.locator('#hero, #departures').allInnerTexts()).join(' ').replace(/\s+/g, ' ').slice(0, 420));
       console.log('lines:', (await page.evaluate(() => window.lines ? window.lines() : ['map not started'])).join(' | '));
     }
