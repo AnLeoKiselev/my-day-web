@@ -75,6 +75,7 @@ header > div:first-child { flex: 1; min-width: 0; }
 .area svg { width: 14px; height: 14px; color: var(--accent); }
 .area span { color: var(--mute); }
 .area.idle svg { color: var(--mute); }
+.area[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 14px var(--accent); }
 /* Centres of the four arcs: the ring radius is 50 of 120 units. */
 .area:nth-child(1) { left: 50%; top: 1%; }
 .area:nth-child(2) { left: 100%; top: 50%; }

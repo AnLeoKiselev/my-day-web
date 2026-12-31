@@ -157,7 +157,7 @@
     return li;
   }
   let tab = 'personal', latest = null;
-  let view = 'today', period = 'day', statsData = null;
+  let view = 'today', period = 'day', statsData = null, areaFilter = '';
   const statsBox = document.getElementById('stats');
   try { tab = localStorage.getItem('tab') === 'work' ? 'work' : 'personal'; } catch (e) {}
   function romeMinutes() {
@@ -195,8 +195,10 @@
       chip.append(icon);
       if (area.total) chip.append(el('b', area.percent + '%'));
       chip.append(el('span', area.name));
-      chip.setAttribute('aria-label', area.name + ': ' + (area.total ? 'сделано ' + area.closed + ' из ' + area.total : 'срочного нет') + '. Показать раздел');
-      chip.onclick = () => selectTab(MyDaySections.taskTab({ section: area.name }));
+      chip.setAttribute('aria-label', area.name + ': ' + (area.total ? 'сделано ' + area.closed + ' из ' + area.total : 'срочного нет') + '. Показать только этот раздел');
+      chip.setAttribute('aria-pressed', String(areaFilter === area.name));
+      // A second tap shows the whole tab again.
+      chip.onclick = () => selectTab(MyDaySections.taskTab({ section: area.name }), areaFilter === area.name ? '' : area.name);
       return chip;
     }));
   }
@@ -205,11 +207,12 @@
     if (latest) MyDayPortal.renderPanel(document.getElementById('week'), tab, latest, weekData);
   }
   function doneList(data) {
-    const items = (Array.isArray(data.done) ? data.done : []).filter(t => MyDaySections.taskTab(t) === tab);
+    const items = MyDaySections.inArea((Array.isArray(data.done) ? data.done : []).filter(t => MyDaySections.taskTab(t) === tab), areaFilter);
     const box = document.getElementById('done');
-    box.hidden = !items.length;
+    const named = items.filter(t => t.title);
+    box.hidden = !named.length;
     document.getElementById('day-count').textContent = items.length ? 'сделано: ' + items.length : '';
-    box.replaceChildren(...items.map(t => { const li = el('li'); li.append(el('span', t.title)); return li; }));
+    box.replaceChildren(...named.map(t => { const li = el('li'); li.append(el('span', t.title)); return li; }));
   }
   // A marker between what has passed and what is ahead.
   function nowLine(events) {
@@ -278,8 +281,9 @@
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
   document.querySelectorAll('[data-period]').forEach(b => b.onclick = () => { period = b.dataset.period; renderStats(); });
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => selectTab(b.dataset.tab));
-  function selectTab(name) {
+  function selectTab(name, only = '') {
     tab = name;
+    areaFilter = only;
     try { localStorage.setItem('tab', tab); } catch (e) {}
     mark();
     if (latest) render(latest);
@@ -295,7 +299,7 @@
     state.textContent = new Date(data.date + 'T12:00:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
     // Until tasks are reconciled, the first one to check stands in as the main one.
     const visible = MyDaySections.forTab(data, tab);
-    const {urgent, tasks, review} = MyDaySections.splitUrgent(visible.tasks, visible.review, data.date);
+    const {urgent, tasks, review} = MyDaySections.splitUrgent(MyDaySections.inArea(visible.tasks, areaFilter), MyDaySections.inArea(visible.review, areaFilter), data.date);
     const main = document.getElementById('main');
     const urgentFirst = urgent.shift();
     canArrange = data.canArrange === true;
@@ -374,6 +378,7 @@
     mutate("addTask", task).then(data => {
       setSaving(false);
       tab = MyDaySections.taskTab(task);
+      areaFilter = '';
       try { localStorage.setItem('tab', tab); } catch (e) {}
       mark();
       hideAdd();

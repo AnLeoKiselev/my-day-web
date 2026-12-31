@@ -55,8 +55,10 @@
   }
   // Ring: for every section, closed today against closed today plus what is still urgent.
   const AREAS = ['Личное', 'Работа', 'Поиск', 'Проекты'];
+  const area = task => AREAS.find(name => normalize(name) === normalize(task.section)) || 'Личное';
+  // An empty name means no section filter.
+  const inArea = (list, name) => (name ? list.filter(task => area(task) === name) : list);
   function progress(data) {
-    const area = task => AREAS.find(name => normalize(name) === normalize(task.section)) || 'Личное';
     const urgent = [...data.tasks, ...data.review].filter(task => urgency(task, data.date));
     const count = (list, name) => list.filter(task => area(task) === name).length;
     const share = (closed, total) => ({ closed, total, percent: total ? Math.round(closed / total * 100) : 100 });
@@ -87,7 +89,7 @@
       : 'Через ' + Math.floor(e.wait / 60) + ' ч ' + (e.wait % 60) + ' мин';
     return { when, time: e.time, title: e.title };
   }
-  const api = { taskTab, eventTab, forTab, urgency, splitUrgent, arrangement, progress, dueText, nextEvent };
+  const api = { taskTab, eventTab, forTab, urgency, splitUrgent, arrangement, progress, dueText, nextEvent, inArea };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MyDaySections = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -22,3 +22,10 @@ test('nearest event skips past and all-day ones', () => {
   assert.equal(nextEvent(events, 16 * 60 + 50).when, 'Через 40 мин');
   assert.equal(nextEvent([], 0), null);
 });
+test('a section chip narrows the lists', () => {
+  const { inArea } = require('../web/sections');
+  const list = [{ section: 'Поиск' }, { section: 'Работа' }, { section: '' }];
+  assert.equal(inArea(list, 'Поиск').length, 1);
+  assert.equal(inArea(list, 'Личное').length, 1);
+  assert.equal(inArea(list, '').length, 3);
+});
