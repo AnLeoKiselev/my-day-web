@@ -9,6 +9,13 @@ const AREAS = [[46.0599, 11.1318], [46.0417, 11.1237], [46.0690, 11.1205]], RADI
 const query = '[out:json][timeout:60];(' + AREAS.map(([lat, lon]) =>
   `way(around:${RADIUS},${lat},${lon})["highway"]["highway"!~"^(motorway|trunk|motorway_link|trunk_link|construction|proposed|raceway|corridor|elevator|platform)$"]["foot"!~"^(no|private)$"]["access"!~"^(no|private)$"]["area"!="yes"];`).join('') + ');out body;>;out skel qt;';
 
+// Stretches that are on the map but that the owner says cannot be walked: [from, to], each [lat, lon].
+const BLOCKED = [
+  [[46.059166, 11.132485], [46.059128, 11.132708]] // the yard drive by home has no way out to Via Maranza
+];
+const same = (a, b) => Math.abs(a[0] - b[0]) < 2e-6 && Math.abs(a[1] - b[1]) < 2e-6;
+const blocked = (a, b) => BLOCKED.some(([p, q]) => (same(a, p) && same(b, q)) || (same(a, q) && same(b, p)));
+
 function compact(elements) {
   const at = new Map(elements.filter(e => e.type === 'node').map(e => [e.id, [e.lat, e.lon]]));
   const links = new Map();
@@ -16,7 +23,7 @@ function compact(elements) {
   for (const way of elements.filter(e => e.type === 'way'))
     for (let i = 1; i < way.nodes.length; i++) {
       const [a, b] = [way.nodes[i - 1], way.nodes[i]];
-      if (at.has(a) && at.has(b) && a !== b) { link(a, b); link(b, a); }
+      if (at.has(a) && at.has(b) && a !== b && !blocked(at.get(a), at.get(b))) { link(a, b); link(b, a); }
     }
   // Small islands of paths lead nowhere: drop them.
   const seen = new Set(), keep = [];
@@ -34,7 +41,7 @@ function compact(elements) {
   };
 }
 
-module.exports = { compact };
+module.exports = { compact, blocked };
 if (require.main === module) (async () => {
   for (const host of ['https://overpass-api.de', 'https://overpass.kumi.systems', 'https://maps.mail.ru/osm/tools/overpass']) {
     try {

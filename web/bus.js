@@ -128,7 +128,7 @@
     if (!found.home.length || !found.to.length || !found.from.length) { $('message').textContent = 'В расписании не нашлись нужные остановки.'; return; }
     if (!config?.key) return showSetup(config);
     // Footpaths for the walking line; without them the map simply shows no line.
-    try { window.busWalk = await (await fetch('bus-walk.json')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v3.16')).json(); } catch (e) {}
     const { cfg, api } = stubs(net, config);
     try { await window.runTrentoMap(cfg, api); }
     catch (e) { $('message').textContent = 'Карта не открылась: ' + e.message; $('message').hidden = false; $('settings').hidden = false; }

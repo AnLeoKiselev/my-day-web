@@ -73,3 +73,13 @@ test('the walking path follows footpaths around a block, not the straight line',
   assert.ok(route.points.some(p => p[0] === 46.001));
   assert.equal(walkRoute(graph, [47, 11], [46, 11.001]), null);
 });
+
+test('the walk from home does not leave through the yard towards Via Maranza', () => {
+  const { walkRoute } = require('../web/bus-walk.js');
+  const graph = JSON.parse(web('bus-walk.json'));
+  for (const stop of [[46.059878, 11.131346], [46.059886, 11.132267]]) {
+    const route = walkRoute(graph, [46.05928, 11.13188], stop);
+    assert.ok(route, 'a path still exists');
+    assert.ok(!route.points.slice(1, -1).some(p => p[1] > 11.13250), 'it stays away from the eastern exit');
+  }
+});
