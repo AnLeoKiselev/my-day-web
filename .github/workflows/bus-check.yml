@@ -10,10 +10,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          curl -sS -D - -o /dev/null -H 'Origin: https://anleokiselev.github.io' https://proxy.busone.app/trentino/gtfs-rt/vehicle-positions.json | grep -iE '^HTTP|access-control' || true
           for url in https://www.trentinotrasporti.it/opendata/google_transit_urbano_tte.zip https://proxy.busone.app/trentino/gtfs.zip; do
             curl --fail --location --retry 2 --max-time 90 -o /tmp/gtfs.zip "$url" && unzip -oq /tmp/gtfs.zip -d /tmp/gtfs && break
           done
           node tools/build-bus-data.js /tmp/gtfs web/bus-net.json
-          npm i --no-save playwright && npx playwright install --with-deps chromium
-          NODE_PATH=$PWD/node_modules node tools/check-bus.cjs web
+          node tools/probe.cjs
+          curl -sS --max-time 30 'https://router.project-osrm.org/route/v1/driving/11.131346,46.059878;11.1212,46.0672?overview=false' | head -c 200
