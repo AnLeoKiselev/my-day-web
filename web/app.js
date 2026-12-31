@@ -266,7 +266,7 @@
     if (view !== 'bus') return box.replaceChildren();
     if (box.firstChild) return;
     const frame = document.createElement('iframe');
-    frame.src = 'bus.html?v=v3.9';
+    frame.src = 'bus.html?v=v3.10';
     frame.title = 'Карта автобусов';
     frame.allow = 'geolocation';
     box.append(frame);
@@ -459,7 +459,18 @@
     } catch (e) { fail(e); if (session.active() && dashboard.hidden) sessionMessage.textContent = e.message; }
   }
   logout.onclick = () => { if (!busy) clearScreen('Вы вышли.'); };
-  refresh.onclick = load;
+  // The button also picks up a new release: the phone may keep an old copy of the page for a while.
+  async function newerRelease() {
+    try {
+      const page = await (await fetch(location.pathname, { cache: 'reload', signal: AbortSignal.timeout(5000) })).text();
+      const found = /id="version">([^<]+)</.exec(page);
+      return !!found && found[1] !== document.getElementById('version').textContent;
+    } catch (e) { return false; }
+  }
+  refresh.onclick = async () => {
+    if (await newerRelease()) return location.reload();
+    load();
+  };
   async function initialize() {
     // Do not request sensitive scopes from an embedded page or a service-worker-controlled origin.
     if (window.self !== window.top) {
