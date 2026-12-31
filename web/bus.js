@@ -4,8 +4,9 @@
   const $ = id => document.getElementById(id);
   const CONFIG = 'bus-config';
   // Colours of «Мой день» in place of the green ones of the Scriptable version.
-  const PALETTE = { '#142b23': '#070d1c', '#091b16': '#070d1c', '#10261e': '#0f1a34', '#17352a': '#1b2744', '#163b2d': '#1b2a4e',
-    '#9bdab7': '#86aefc', '#7ab99e': '#86aefc', '#8fe0ac': '#c4dcff', '#b5d7c7': '#c4dcff', '#cfe8da': '#c9d3ea' };
+  // Colours of «Мой день» in place of the ones of the Scriptable version.
+  const PALETTE = { '#142b23': '#06130f', '#091b16': '#06130f', '#10261e': '#06130f', '#17352a': '#0d221c', '#163b2d': '#0d221c',
+    '#9bdab7': '#3cf5a0', '#7ab99e': '#3cf5a0', '#8fe0ac': '#b8ffd8', '#b5d7c7': '#8fa79c', '#cfe8da': '#8fa79c' };
   const restyle = css => css.replace(/#[0-9a-f]{6}/gi, c => PALETTE[c.toLowerCase()] || c);
   const load = () => { try { return JSON.parse(localStorage.getItem(CONFIG)) || null; } catch (e) { return null; } };
   const memory = new Map();
@@ -56,6 +57,10 @@
             const style = document.createElement('style');
             style.textContent = restyle(run.css);
             document.head.append(style);
+            // The portal's own look goes after the map's styles so that it wins.
+            document.head.append($('theme'));
+            const labels = { home: 'Домой', hockey: 'На хоккей', center: 'В центр' };
+            if (run.data.switch) run.data.switch = run.data.switch.map(([k, label]) => [k, labels[k] || label]);
             // Static markup of the map script itself; no outside data is in it.
             $('root').innerHTML = html.slice(html.indexOf('<body>') + 6, html.indexOf('<script>'));
             $('message').hidden = true;
@@ -92,6 +97,20 @@
       location.reload();
     };
   }
+
+  // Walking route and map credit open outside: inside this frame they would be blocked.
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href^="https://"]');
+    if (!link) return;
+    event.preventDefault();
+    window.open(link.href, '_blank', 'noopener');
+  });
+  // The list of departures is built once; rebuild it after the app was away for a while.
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 120000) location.reload();
+  });
 
   async function start() {
     let net;

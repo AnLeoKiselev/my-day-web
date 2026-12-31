@@ -415,7 +415,7 @@ function drawPlanned(points,c){
   lines.push(new Polyline({map,path:points,strokeColor:"#fff",strokeWeight:9,strokeOpacity:.8,clickable:false}));
   lines.push(new Polyline({map,path:points,strokeOpacity:0,clickable:false,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:c,scale:4},offset:"0",repeat:"14px"}]}));
 }
-function draw(points,c,confirmed,ride=false){for(const [strokeColor,strokeWeight,strokeOpacity] of (ride?[["#fff",6,.85],[c,3,confirmed?.85:.65]]:[["#fff",10,.95],[c,7,confirmed?1:.92]]))lines.push(new Polyline({map,path:points,strokeColor,strokeWeight,strokeOpacity,clickable:false}))}
+function draw(points,c,confirmed,ride=false){for(const [strokeColor,strokeWeight,strokeOpacity] of (ride?[["#06130f",10,.9],["#12b874",6,confirmed?1:.85]]:[["#fff",6,.8],[c,3,confirmed?.75:.6]]))lines.push(new Polyline({map,path:points,strokeColor,strokeWeight,strokeOpacity,clickable:false}))}
 function clearLines(){for(const l of lines)l.setMap(null);lines=[]}
 function departureKey(x){return x.key||[x.trip,x.day,x.plan].join("|")}
 function vehicleFor(x,vs){
@@ -505,7 +505,7 @@ function rideLine(x){
     return pts;
   }
   const road=roadEstimate(t,segment);if(road){rideWhy="Оценка по улицам · © OpenStreetMap";return road;}
-  rideWhy="геометрия GTFS не совпадает с остановками";return null;
+  rideWhy="примерно по остановкам";return segment.map(st=>({lat:st.lat,lng:st.lon}));
 }
 let fitEpoch=0;
 function fitRoute(points){
@@ -532,25 +532,38 @@ function paintDestination(path){
 
 function showDeparture(x,vehicles){fitPending=true;const v=vehicleFor(x,vehicles);selectedDeparture=departureKey(x);lastPopup=v?.id||null;render()}
 function renderList(list,vehicles){
-  const box=$("departures"),hero=$("hero"),scroll=box.scrollTop;box.replaceChildren();hero.replaceChildren();
-  if(!list.length){box.append(el("div","empty","Нет ближайших рейсов"));return}
+  const box=$("departures"),hero=$("hero");box.replaceChildren();hero.replaceChildren();
+  if(!list.length){hero.append(el("div","empty","Нет ближайших рейсов"));return}
   const day=t=>{const p=romeParts(t*1000);return p.year*10000+p.month*100+p.day},today=day(now());
-  const selectedRow=x=>selectedDeparture===departureKey(x)||(!selectedDeparture&&lastPopup&&vehicleFor(x,vehicles)?.id===lastPopup);
-  let prev=null;
-  for(const x of list){
-    const dkey=day(x.eta);
-    
-    prev=dkey;
-    const r=el("div","trip uniform"),n=el("div","number",x.number);n.style.background=color(x.number);const tc=textColor(x.number);if(tc)n.style.color=tc;
-    const d=el("div","tripInfo");d.append(el("div","arrival",clock(x.eta)+(dkey>today?" · завтра":"")));
-    const status=arrivalStatus(x,vehicles);
-    d.append(el("div","detail",status.note));
-    const timer=el("div","timer",status.timer);if(status.dynamic){timer.dataset.eta=x.eta;timer.dataset.human="1"}else{timer.style.color="#F4C778";timer.style.fontSize="13px"}
-    r.append(n,d,timer);r.style.cursor="pointer";r.setAttribute("role","button");r.setAttribute("aria-selected",String(!!selectedRow(x)));
-    if(selectedRow(x))r.classList.add("selectedRow");
-    r.onclick=()=>selectedRow(x)?closePanel():showDeparture(x,vehicles);(x===list[0]?hero:box).append(r);
+  const tomorrow=x=>day(x.eta)>today?"завтра":"";
+  const badge=x=>{const n=el("span","number",x.number);n.style.background=color(x.number);const tc=textColor(x.number);if(tc)n.style.color=tc;return n};
+  const pick=(node,x)=>{node.setAttribute("role","button");node.style.cursor="pointer";node.onclick=()=>selectedDeparture===departureKey(x)?closePanel():showDeparture(x,vehicles)};
+  const x=list[0],status=arrivalStatus(x,vehicles),left=x.eta-now(),far=left>=3600;
+  const card=el("div","next"),top=el("div","line"),who=el("div","who");
+  const d=data.position?meters({lat:data.position.lat,lng:data.position.lng},{lat:s.lat,lng:s.lon}):NaN;
+  who.append(el("b","",s.title),el("small","","от "+s.name+(d>=40?" · "+Math.max(1,Math.round(d*1.3/80))+" мин пешком":d>=0?" · вы на остановке":"")));
+  top.append(badge(x),who);
+  const bottom=el("div","when"),big=el("div","big"),side=el("div","side");
+  if(!status.dynamic)big.append(el("span","word",status.timer));
+  else if(far)big.append(el("span","",clock(x.eta)));
+  else if(left<=45)big.append(el("span","word","сейчас"));
+  else big.append(el("span","",String(Math.max(1,Math.round(left/60)))),el("small","","мин"));
+  const live=!!(x.live&&!x.phantom);
+  side.append(el("div",live?"note live":"note",live?"◉ в реальном времени":status.note));
+  const v=vehicleFor(x,vehicles),away=v&&v.confirmed&&v.current!=null&&v.targetSequence!=null?Number(v.targetSequence)-Number(v.current):NaN;
+  const words=away===1?"остановка":away>=2&&away<=4?"остановки":"остановок";
+  side.append(el("div","",[far?tomorrow(x):"в "+clock(x.eta),live&&away>0&&away<30?away+" "+words+" до вас":""].filter(Boolean).join(" · ")));
+  bottom.append(big,side);card.append(top,bottom);pick(card,x);hero.append(card);
+  const later=list.slice(1,4);if(!later.length)return;
+  const then=el("div","then");then.append(el("b","","Потом"));
+  const several=new Set(list.slice(0,4).map(y=>y.number)).size>1;
+  for(const y of later){
+    const wait=y.eta-now(),item=el("span","after");
+    if(several)item.append(badge(y));
+    item.append(el("span","",wait>=3600?clock(y.eta):Math.max(0,Math.round(wait/60))+" мин"));
+    pick(item,y);then.append(item);
   }
-  box.scrollTop=Number.isFinite(scroll)?Math.min(scroll,Math.max(0,box.scrollHeight-box.clientHeight)):0;
+  box.append(then);
 }
 let selectedKey=data.selected||null;
 const SWITCH=data.switch||[["F","Дом"],["H","Хоккей"],["C","Центр"]];
@@ -559,7 +572,7 @@ function isAtHome(){
   const nearest=ps=>Math.min(Infinity,...(ps||[]).map(q=>meters(p,q)));
   const h=nearest(data.homePoints);return h<=800&&h<nearest(data.rinkPoints);
 }
-function visibleSwitch(){return SWITCH.filter(([k])=>data.stops?.[k]&&(!(k==="home"||k==="F")||!isAtHome()))}
+function visibleSwitch(){const p=data.position,near=(q,r)=>!!p&&!p.cached&&q.some(x=>meters(p,x)<=r);return SWITCH.filter(([k])=>data.stops?.[k]&&(!(k==="home"||k==="F")||!isAtHome())&&!(k==="hockey"&&near(data.rinkPoints||[],250))&&!(k==="center"&&near([{lat:46.0672,lng:11.1212}],700)))}
 let switchSignature="";
 function paintSwitch(){
   const box=$("switch");

@@ -18,7 +18,7 @@ jobs:
       - run: node --test test/*.test.js
       - run: |
           mkdir -p dist
-          cp web/index.html web/style.css web/app.js web/sections.js web/report.js web/portal.js web/api.js web/config.js web/manifest.webmanifest web/bus.html web/bus.css web/bus.js web/bus-map.js dist/
+          cp web/index.html web/style.css web/app.js web/sections.js web/report.js web/portal.js web/api.js web/config.js web/manifest.webmanifest web/bus.html web/bus.css web/bus-theme.css web/bus.js web/bus-map.js dist/
           base64 -d assets/icon-192.png.b64 > dist/icon-192.png
           base64 -d assets/icon-512.png.b64 > dist/icon-512.png
           touch dist/.nojekyll
