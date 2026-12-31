@@ -1,7 +1,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path'), assert = require('node:assert/strict');
 const root = path.join(__dirname,'..','web');
-const mock = {date:'2026-12-31',events:[{time:'19:30',title:'Пример события'}],tasks:[{id:'T1',section:'Личное',title:'Очень длинная тестовая задача для мобильной версии',due:'2026-12-29',status:'В работе',next:'Длинное описание для проверки переноса строки'},{id:'T2',section:'Личное',title:'Вторая задача',due:'2026-12-30',status:'В работе'},{id:'T3',section:'Работа',title:'Рабочая задача',status:'В работе'}],review:[],done:[],spending:{date:'2026-12-30',day:125.99,month:2600},canArrange:true};
+const mock = {date:'2026-12-31',mail:[{subject:'Пример письма'}],events:[{time:'19:30',title:'Пример события'}],tasks:[{id:'T1',section:'Личное',title:'Очень длинная тестовая задача для мобильной версии',due:'2026-12-29',status:'В работе',next:'Длинное описание для проверки переноса строки'},{id:'T2',section:'Личное',title:'Вторая задача',due:'2026-12-30',status:'В работе'},{id:'T3',section:'Работа',title:'Рабочая задача',status:'В работе'}],review:[],done:[],spending:{date:'2026-12-30',day:125.99,month:2600},canArrange:true};
 (async()=>{
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',headless:true});
 for(const w of [320,375,390,430]) {
@@ -31,10 +31,10 @@ for(const w of [320,375,390,430]) {
   const tabs=[...document.querySelectorAll('#views button')];
   return {viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,
     clipped:tabs.filter(b=>b.scrollWidth>b.clientWidth).map(b=>b.textContent),
-    mailAboveTasks:p(document.querySelector('#mail-approval')).bottom<p(document.querySelector('#main')).top,
+    mailAboveAdd:p(document.querySelector('#mail-approval')).bottom<=p(document.querySelector('#add-toggle')).top,
     minTap:Math.min(...tabs.map(b=>p(b).height))};
  });
- assert.equal(dimensions.scrollWidth,dimensions.viewport);assert.equal(dimensions.clipped.length,0);assert(dimensions.mailAboveTasks);assert(dimensions.minTap>=44);
+ assert.equal(dimensions.scrollWidth,dimensions.viewport);assert.equal(dimensions.clipped.length,0);assert(dimensions.mailAboveAdd);assert(dimensions.minTap>=44);
  if(w===390) await page.screenshot({path:process.env.SCREENSHOT_PATH || '/tmp/myday-mobile.png',fullPage:false});
  await page.locator('#mail-approval button').click();await page.locator('#view-approval').waitFor();assert(await page.locator('#view-approval button').isDisabled());
  await page.locator('#views [data-view=today]').click();await page.locator('#view-today').waitFor();

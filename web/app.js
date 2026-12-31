@@ -248,16 +248,35 @@
     // Each section has its own colour; blue when none is chosen.
     document.body.dataset.tab = { 'Личное': 'personal', 'Проекты': 'projects', 'Поиск': 'search' }[areaFilter] || 'work';
     const hour = romeMinutes() / 60;
-    const names = { stats: 'Статистика', calls: 'Звонки', approval: 'На подтверждение' };
+    const names = { stats: 'Статистика', bus: 'Автобусы', calls: 'Звонки', approval: 'На подтверждение' };
     document.getElementById('title').textContent = names[view] || (hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер');
   }
   // Portal views. «Сегодня» is the previous screen; its bottom bar belongs only to it.
   function showView(name) {
     view = name;
     document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
-    ['today', 'stats', 'calls', 'approval'].forEach(v => { document.getElementById('view-' + v).hidden = v !== view; });
+    ['today', 'stats', 'bus', 'calls', 'approval'].forEach(v => { document.getElementById('view-' + v).hidden = v !== view; });
     mark();
+    showBusMap();
     if (view === 'stats') loadStats();
+  }
+  // The map lives in its own page and exists only while its tab is open, so it does not poll in the background.
+  function showBusMap() {
+    const box = document.getElementById('view-bus');
+    if (view !== 'bus') return box.replaceChildren();
+    if (box.firstChild) return;
+    const frame = document.createElement('iframe');
+    frame.src = 'bus.html?v=v3.6';
+    frame.title = 'Карта автобусов';
+    frame.allow = 'geolocation';
+    box.append(frame);
+  }
+  // Shown only while the server reports letters waiting for a decision.
+  function showMail(list) {
+    const letters = Array.isArray(list) ? list.filter(x => x && x.subject) : [];
+    document.getElementById('mail-approval').hidden = !letters.length;
+    document.getElementById('approval-status').textContent = letters.length
+      ? letters[0].subject + (letters.length > 1 ? ' · ещё ' + (letters.length - 1) : '') : '';
   }
   function renderStats() {
     document.querySelectorAll('[data-period]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.period === period)));
@@ -286,10 +305,8 @@
   }
   mark();
   MyDayPortal.renderServices({ calls: document.getElementById('view-calls'), approval: document.getElementById('view-approval') }, window.MY_DAY_CONFIG?.services);
-  // A configured link is not evidence that any mail is waiting; never fabricate a count.
-  document.getElementById('approval-status').textContent =
-    MyDayReport.serviceUrl(window.MY_DAY_CONFIG?.services?.approval) ? 'Проверить запросы' : 'Ещё не подключено';
   function render(data) {
+    showMail(data.mail);
     if (!session.active()) return;
     latest = data;
     state.textContent = new Date(data.date + 'T12:00:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });

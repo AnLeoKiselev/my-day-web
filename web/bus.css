@@ -1,0 +1,12 @@
+/* Only the parts the Scriptable page does not style itself: setup form, message, settings button. */
+html, body { margin: 0; height: 100%; background: #070d1c; color: #f5f3ee; font-family: -apple-system, system-ui, sans-serif; }
+#root { height: 100%; }
+[hidden] { display: none !important; }
+#setup { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 16px; }
+#setup h2 { margin: 0 0 4px; }
+#setup p { margin: 0 0 12px; color: #98a3b8; font-size: 14px; }
+#setup label { display: block; margin: 12px 0 5px; font-size: 14px; color: #c4dcff; }
+#setup input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid #2a3652; border-radius: 14px; background: #0f1a34; color: #fff; font-size: 16px; }
+#setup button { width: 100%; min-height: 50px; margin-top: 18px; border: 0; border-radius: 16px; background: #86aefc; color: #050c1d; font-size: 16px; font-weight: 700; }
+#message { padding: 24px 16px; text-align: center; color: #98a3b8; }
+#settings { position: fixed; right: 10px; top: 52px; z-index: 7; width: 40px; height: 40px; border: 0; border-radius: 12px; background: #070d1ccc; color: #fff; font-size: 18px; }

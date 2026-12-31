@@ -221,3 +221,6 @@ th, td { padding: 4px; border-top: 1px solid var(--line); text-align: right; }
 .area[data-area="Проекты"] svg { color: #ffa126; }
 .area[data-area="Поиск"] svg { color: #ff5cb0; }
 .area[aria-pressed="true"][data-area] svg { color: #fff; }
+#view-bus iframe { display: block; width: 100%; height: calc(100dvh - 215px); min-height: 460px; border: 1px solid var(--edge); border-radius: 22px; background: #070d1c; }
+#mail-approval[hidden] { display: none; }
+#mail-approval { margin: 0 0 12px; border-color: var(--accent); }

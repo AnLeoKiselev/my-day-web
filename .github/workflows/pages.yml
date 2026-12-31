@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
 permissions:
   contents: read
 concurrency:
@@ -16,10 +18,15 @@ jobs:
       - run: node --test test/*.test.js
       - run: |
           mkdir -p dist
-          cp web/index.html web/style.css web/app.js web/sections.js web/report.js web/portal.js web/api.js web/config.js web/manifest.webmanifest dist/
+          cp web/index.html web/style.css web/app.js web/sections.js web/report.js web/portal.js web/api.js web/config.js web/manifest.webmanifest web/bus.html web/bus.css web/bus.js web/bus-map.js dist/
           base64 -d assets/icon-192.png.b64 > dist/icon-192.png
           base64 -d assets/icon-512.png.b64 > dist/icon-512.png
           touch dist/.nojekyll
+          # Public timetable for the bus map. A failed download must not block the rest of the site.
+          for url in https://www.trentinotrasporti.it/opendata/google_transit_urbano_tte.zip https://proxy.busone.app/trentino/gtfs.zip; do
+            curl --fail --location --retry 2 --max-time 90 -o /tmp/gtfs.zip "$url" && unzip -oq /tmp/gtfs.zip -d /tmp/gtfs && node tools/build-bus-data.js /tmp/gtfs dist/bus-net.json && break
+          done
+          test -s dist/bus-net.json || echo '::warning::Bus timetable was not built'
           # Never publish data or backend sources, only this fixed allowlist.
           test -z "$(grep -rlE 'BEGIN PRIVATE KEY|ya29\\.|ghp_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,}' dist --include='*.js' --include='*.html' || true)"
       - uses: actions/upload-pages-artifact@v3

@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://script.googleapis.com https://api.open-meteo.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src 'self' https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://script.googleapis.com https://api.open-meteo.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#07100f">
 <link rel="manifest" href="manifest.webmanifest?v=v3.3">
 <link rel="apple-touch-icon" href="icon-192.png?v=v3.3">
-<link rel="stylesheet" href="style.css?v=v3.4">
+<link rel="stylesheet" href="style.css?v=v3.6">
 <title>Мой день</title>
 </head>
 <body>
 <h1 id="welcome">Мой день</h1>
 <main id="dashboard" hidden>
 <header>
-<div><small id="version">версия 3.5 · 31.12.2026</small><p id="state">Загрузка…</p>
+<div><small id="version">версия 3.6 · 31.12.2026</small><p id="state">Загрузка…</p>
 <h1 id="title">Мой день</h1></div>
 <div id="weather"></div>
 <button id="refresh" type="button" aria-label="Обновить экран" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.4M20 5v6h-6"/></svg></button>
@@ -24,8 +24,8 @@
 <div id="views" role="group" aria-label="Экраны портала">
 <button type="button" data-view="today" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Сегодня</span></button>
 <button type="button" data-view="stats" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Статистика</span></button>
+<button type="button" data-view="bus" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a1 1 0 0 1 1 1v12H5V5a1 1 0 0 1 1-1ZM5 11h14M8 17v3M16 17v3M8 14h.5M15.5 14h.5"/></svg><span>Автобусы</span></button>
 <button type="button" data-view="calls" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 6a2 2 0 0 1 2-2Z"/></svg><span>Звонки</span></button>
-<button type="button" data-view="approval" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3ZM3 7l9 7 9-7"/></svg><span>Почта</span></button>
 </div>
 <div id="view-today">
 <div class="hero">
@@ -49,6 +49,10 @@
 </svg>
 <div id="ring" hidden><svg id="arcs" viewBox="-20 -20 160 160" aria-hidden="true"></svg><div><b id="ring-value"></b><small id="ring-note"></small></div><div id="areas"></div></div>
 </div>
+<aside id="mail-approval" hidden aria-label="Подтверждение почты">
+  <div><strong>Письмо ждёт решения</strong><small id="approval-status"></small></div>
+  <button type="button" data-view="approval" aria-label="Открыть подтверждение почты">Открыть</button>
+</aside>
 <button id="add-toggle" type="button" aria-label="Добавить задачу" aria-expanded="false" aria-controls="add-panel"><span>Что нужно сделать?</span><b>Добавить</b></button>
 <form id="add-panel" hidden>
   <label for="add-title">Новая задача</label>
@@ -63,10 +67,6 @@
 </form>
 <section class="card day"><div class="card-head"><h2>Сегодня</h2><small id="day-count"></small></div><ul id="done" hidden></ul><ul id="events"></ul></section>
 <section id="week" class="card" hidden></section>
-<aside id="mail-approval" aria-label="Подтверждение почты">
-  <div><strong>Подтверждение почты</strong><small id="approval-status">Ещё не подключено</small></div>
-  <button type="button" data-view="approval" aria-label="Открыть подтверждение почты">Открыть</button>
-</aside>
 <section id="main" hidden></section>
 <ul id="urgent" class="card" aria-label="Другие срочные задачи" hidden></ul>
 <h2>Дальше</h2><ul id="tasks" class="card"></ul>
@@ -80,6 +80,7 @@
 </div>
 <div id="stats" aria-live="polite"></div>
 </div>
+<div id="view-bus" hidden></div>
 <div id="view-calls" hidden></div>
 <div id="view-approval" hidden></div>
 
@@ -90,7 +91,7 @@
 <script src="sections.js?v=v3.2"></script>
 <script src="report.js?v=v3.2"></script>
 <script src="portal.js?v=v3.2"></script>
-<script src="app.js?v=v3.5"></script>
+<script src="app.js?v=v3.6"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>
