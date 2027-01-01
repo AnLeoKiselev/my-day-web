@@ -45,3 +45,24 @@ test('an area destination is reached at any stop inside it', () => {
 test('no service on another weekday set', () => {
   assert.equal(plan({ ...net, calendar: { d: ['20270101', '20271231', 0, 0, 0, 0, 0, 0, 0] } }, at(0), at(2), now).options.length, 0);
 });
+
+test('next step follows the trip: leave, wait at the stop, ride, change, arrive', () => {
+  const { nextStep } = require('../web/planner.js');
+  const o = plan(net, { lat: 45.998, lon: 11.0 }, at(3), now).options[0];
+  const kind = (t, where) => nextStep(net, o, t, where || null).kind;
+  assert.equal(kind(o.leave - 60), 'leave');
+  assert.equal(kind(o.leave + 30), 'walk');
+  assert.equal(kind(o.leave - 60, at(0)), 'wait');
+  assert.equal(kind(o.legs[0].depart + 60), 'ride');
+  assert.equal(kind(o.legs[0].depart + 60, at(1)), 'off');
+  assert.equal(kind(o.legs[0].arrive + 60), 'wait');
+  assert.equal(kind(o.arrive + 60), 'done');
+});
+
+test('a chosen trip takes a fresh forecast', () => {
+  const { retime } = require('../web/planner.js');
+  const o = plan(net, at(0), at(2), now).options[0];
+  retime(net, o, { t1: { stops: { a: o.legs[0].depart + 120 } } });
+  assert.equal(o.arrive, now + 22 * 60);
+  assert.equal(o.legs[0].live, true);
+});

@@ -69,7 +69,7 @@
     }
 
     const leg = (run, a, b) => ({ number: run.number, headsign: run.headsign, tripId: run.tripId, routeId: run.routeId, shape: run.shape,
-      live: run.live, from: run.idx[a], to: run.idx[b], depart: run.times[a], arrive: run.times[b], stops: run.idx.slice(a, b + 1), approach: run.idx.slice(0, a + 1) });
+      live: run.live, start: run.times[0], from: run.idx[a], to: run.idx[b], depart: run.times[a], arrive: run.times[b], stops: run.idx.slice(a, b + 1), approach: run.idx.slice(0, a + 1) });
     const found = [], reach = new Map();
     const finish = (legs, startM, endM, gapM) => {
       const first = legs[0], last = legs[legs.length - 1];
@@ -145,7 +145,39 @@
     return out;
   }
 
-  const api = { plan, predictions, meters, walkSec, serviceStart };
+  // A chosen trip keeps getting fresh forecasts after the search has stopped offering it.
+  function retime(net, option, predicted) {
+    for (const l of option.legs) {
+      const time = predicted[l.tripId]?.stops?.[net.stops[l.from][0]], delta = time - l.depart;
+      if (Number.isFinite(delta) && Math.abs(delta) <= 1200) { l.depart += delta; l.arrive += delta; l.start += delta; l.live = true; }
+    }
+    option.arrive = option.legs.at(-1).arrive + option.walkEnd;
+    option.leave = option.legs[0].depart - option.walkStart;
+    return option;
+  }
+
+  // What the traveller should do right now. position may be null.
+  function nextStep(net, o, now, position) {
+    const name = i => net.stops[i][1], close = (i, m) => !!position && meters(position, { lat: net.stops[i][2], lon: net.stops[i][3] }) < m;
+    const first = o.legs[0];
+    if (now < first.depart) {
+      if (close(first.from, 60)) return { kind: 'wait', leg: 0, title: 'Ждите автобус', until: first.depart, note: name(first.from) };
+      if (now < o.leave) return { kind: 'leave', leg: 0, title: 'Выходите', until: o.leave, note: 'до остановки ' + name(first.from) };
+      return { kind: 'walk', leg: 0, title: 'Идите на остановку', until: first.depart, note: name(first.from) };
+    }
+    for (let i = 0; i < o.legs.length; i++) {
+      const l = o.legs[i];
+      if (now < l.depart) return { kind: 'wait', leg: i, title: 'Ждите автобус', until: l.depart, note: name(l.from) };
+      if (now <= l.arrive) {
+        const soon = l.stops.length > 1 && close(l.stops.at(-2), 200);
+        return { kind: soon ? 'off' : 'ride', leg: i, title: soon ? 'Выходите на следующей' : 'Едете, выходить', until: l.arrive, note: name(l.to) };
+      }
+    }
+    if (now < o.arrive - 30) return { kind: 'finish', title: 'Идите до места', until: o.arrive, note: 'от ' + name(o.legs.at(-1).to) };
+    return { kind: 'done', title: 'Вы на месте', until: null, note: '' };
+  }
+
+  const api = { retime, nextStep, plan, predictions, meters, walkSec, serviceStart };
   root.Planner = api;
   if (typeof module === 'object') module.exports = api;
 })(typeof window === 'object' ? window : globalThis);

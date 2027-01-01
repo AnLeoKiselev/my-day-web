@@ -15,7 +15,7 @@
   const custom = read(PLACES, []).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
 
   let net, map, libs, position = null, gps = 'wait', dest = null, result = { options: [], walkOnly: null }, selected = null, going = false;
-  let tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
+  let mini = false, tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
 
   const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
   const now = () => Date.now() / 1000;
@@ -39,11 +39,13 @@
     // While travelling the chosen trip stays, even after the bus has left the first stop.
     const same = result.options.find(o => o.key === selected?.key) || result.options.find(o => o.legs[0].tripId === selected?.legs[0].tripId);
     if (!going) selected = same || result.options[0] || null;
+    else if (same) selected = same;
+    else if (selected) Planner.retime(net, selected, Planner.predictions(tripFeed, now()));
     render();
   }
 
   function setDestination(place) {
-    dest = place; selected = null; going = false; fitted = '';
+    dest = place; selected = null; going = false; mini = false; fitted = '';
     $('q').value = ''; $('results').hidden = true;
     chips(); compute();
   }
@@ -53,7 +55,8 @@
     box.replaceChildren(...places.map(p => {
       const b = el('button', dest && p.id === dest.id ? 'on' : '', p.name);
       b.type = 'button';
-      b.onclick = () => setDestination(p);
+      b.onclick = () => { if (b.dataset.held) { delete b.dataset.held; return; } setDestination(p); };
+      if (String(p.id).startsWith('p')) holdToDelete(b, p);
       return b;
     }));
     if (dest && !places.some(p => p.id === dest.id)) {
@@ -67,15 +70,36 @@
         places = allPlaces(); setDestination(place);
       };
       box.prepend(save);
-    } else if (dest && String(dest.id).startsWith('p')) {
-      const remove = el('button', '', 'Удалить'); remove.type = 'button';
-      remove.onclick = () => {
-        if (!confirm('Удалить место «' + dest.name + '»?')) return;
-        custom.splice(custom.findIndex(p => p.id === dest.id), 1); write(PLACES, custom);
-        places = allPlaces(); setDestination(places[0]);
-      };
-      box.append(remove);
     }
+  }
+
+  // A long press on a saved place shows a cross on it; the cross deletes, a tap elsewhere hides it.
+  function holdToDelete(chip, place) {
+    let timer = null, from = null;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    chip.onpointerdown = e => {
+      delete chip.dataset.held;
+      from = [e.clientX, e.clientY];
+      timer = setTimeout(() => {
+        chip.dataset.held = '1';
+        if (chip.querySelector('.cross')) return;
+        const cross = el('span', 'cross', '✕');
+        cross.setAttribute('role', 'button');
+        cross.setAttribute('aria-label', 'Удалить ' + place.name);
+        cross.onclick = event => {
+          event.stopPropagation();
+          custom.splice(custom.findIndex(p => p.id === place.id), 1); write(PLACES, custom);
+          places = allPlaces();
+          if (dest?.id === place.id) setDestination(places[0]); else chips();
+        };
+        chip.append(cross);
+        const away = event => { if (chip.contains(event.target)) return; cross.remove(); document.removeEventListener('pointerdown', away, true); };
+        document.addEventListener('pointerdown', away, true);
+      }, 500);
+    };
+    chip.onpointermove = e => { if (timer && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) stop(); };
+    chip.onpointerup = chip.onpointercancel = chip.onpointerleave = stop;
+    chip.oncontextmenu = e => e.preventDefault();
   }
 
   // ---- bottom sheet ----
@@ -98,6 +122,26 @@
 
   const source = o => o.legs.some(l => l.live) ? 'прогноз BusOne' : 'по расписанию';
   const where = () => gps === 'ok' ? '' : gps === 'wait' ? ' · ищу вас, пока считаю от дома' : ' · нет геолокации, считаю от дома';
+
+  // Where the bus of this leg is, in words: the map alone cannot say why there is no bus on it.
+  const vehicle = tripId => (vehicleFeed?.entity || []).map(e => e.vehicle).find(v => v?.trip?.trip_id === tripId && v.position && now() - Number(v.timestamp || vehicleFeed.header?.timestamp || 0) < 180);
+  function busNote(leg) {
+    if (now() >= leg.depart) return '';
+    if (vehicle(leg.tripId)) return 'автобус на карте, позиция расчётная';
+    if (now() < leg.start) return 'рейс начнётся в ' + clock(leg.start) + ', автобуса на карте пока нет';
+    return 'положения этого автобуса сейчас нет';
+  }
+
+  function stepCard(o) {
+    const s = Planner.nextStep(net, o, now(), position), card = el('div', 'next' + (s.kind === 'off' ? ' urgent' : ''));
+    const title = el('strong', '', s.title);
+    if (['wait', 'walk', 'ride', 'off'].includes(s.kind)) title.append(' ', badge(o.legs[s.leg].number));
+    card.append(title);
+    if (s.until) card.append(el('div', 'big', s.until - now() < 30 ? 'сейчас' : s.until - now() < 3600 ? 'через ' + minutes(s.until - now()) + ' мин' : 'в ' + clock(s.until)));
+    if (s.note) card.append(el('div', 'muted', s.note));
+    if (['wait', 'walk', 'leave'].includes(s.kind)) card.append(el('div', 'muted', busNote(o.legs[s.leg])));
+    return card;
+  }
 
   function renderPlan(sheet) {
     if (!dest) { sheet.append(el('p', 'muted', 'Выберите место сверху или нажмите точку на карте.')); return; }
@@ -129,17 +173,9 @@
     }
   }
 
-  // The stop before the one to get off at: once we are there, it is time to get up.
-  function getOffSoon(o) {
-    if (gps !== 'ok') return null;
-    return o.legs.find(l => l.stops.length > 1 && now() >= l.depart && now() <= l.arrive + 300 &&
-      Planner.meters(position, { lat: net.stops[l.stops.at(-2)][2], lon: net.stops[l.stops.at(-2)][3] }) < 200) || null;
-  }
-
   function renderTrip(sheet) {
-    const o = selected, soon = getOffSoon(o);
-    if (soon) sheet.append(el('div', 'alert', 'Выходите на следующей: ' + stopName(soon.to)));
-    sheet.append(el('strong', '', dest.name), el('div', 'muted', 'прибытие в ' + clock(o.arrive) + ' · ' + source(o)));
+    const o = selected;
+    sheet.append(el('strong', '', dest.name), el('div', 'muted', 'прибытие в ' + clock(o.arrive) + ' · ' + source(o)), stepCard(o));
     const step = (time, title, note, until, line) => {
       const row = el('div', 'step' + (now() > until ? ' done' : '')), body = el('div'), head = el('strong', '', title);
       if (line) head.append(' ', badge(line));
@@ -149,7 +185,11 @@
     };
     step(o.leave, 'Выходите', minutes(o.walkStart) + ' мин пешком до ' + stopName(o.legs[0].from), o.legs[0].depart);
     o.legs.forEach((l, i) => {
-      step(l.depart, 'Садитесь на', 'в сторону ' + (l.headsign || stopName(l.stops.at(-1))), l.depart + 30, l.number);
+      if (i) {
+        const before = o.legs[i - 1], move = stopName(before.to) === stopName(l.from) ? 'на той же остановке' : 'перейдите на ' + stopName(l.from);
+        step(before.arrive, 'Пересадка: ждать ' + minutes(l.depart - before.arrive) + ' мин', move, l.depart);
+      }
+      step(l.depart, 'Садитесь на', stopName(l.from) + ' · в сторону ' + (l.headsign || stopName(l.stops.at(-1))), l.depart + 30, l.number);
       step(l.arrive, 'Выйдите: ' + stopName(l.to), (l.stops.length - 1) + ' ост. · предупредим за одну, пока экран открыт', l.arrive + 60);
     });
     step(o.arrive, 'На месте', o.walkEnd > 45 ? minutes(o.walkEnd) + ' мин пешком от остановки' : 'остановка у цели', o.arrive + 600);
@@ -160,11 +200,35 @@
 
   function render() {
     const sheet = $('sheet'), scroll = sheet.scrollTop;
-    sheet.replaceChildren();
+    const grab = el('button', 'grab'); grab.type = 'button';
+    grab.setAttribute('aria-label', mini ? 'Развернуть панель' : 'Свернуть панель');
+    grab.onclick = () => fold(!mini);
+    sheet.replaceChildren(grab);
     $('app').classList.toggle('trip', going && !!selected);
-    if (going && selected) renderTrip(sheet); else renderPlan(sheet);
+    $('app').classList.toggle('mini', mini && !!selected);
+    if (mini && selected) sheet.append(stepCard(selected)); else if (going && selected) renderTrip(sheet); else renderPlan(sheet);
     sheet.scrollTop = scroll;
     draw();
+  }
+
+  function fold(down) {
+    if (!selected) return;
+    mini = down; fitted = '';
+    $('sheet').scrollTop = 0;
+    render();
+  }
+  // Swipe down (from the top of the panel) folds it to the next step, swipe up opens it.
+  function swipes() {
+    let start = null;
+    const sheet = $('sheet');
+    sheet.addEventListener('touchstart', e => { start = { y: e.touches[0].clientY, top: sheet.scrollTop }; }, { passive: true });
+    sheet.addEventListener('touchend', e => {
+      if (!start) return;
+      const dy = e.changedTouches[0].clientY - start.y;
+      if (!mini && dy > 60 && start.top <= 0) fold(true);
+      else if (mini && dy < -40) fold(false);
+      start = null;
+    }, { passive: true });
   }
 
   // ---- map ----
@@ -228,7 +292,7 @@
         if (prefs.ride) { line(ride, { strokeColor: '#fff', strokeWeight: 9 }); line(ride, { strokeColor: color(l.number), strokeWeight: 5 }); }
         ride.forEach(p => bounds.extend(p));
         // Only the buses of this trip are shown: no strangers of the same line.
-        const bus = (vehicleFeed?.entity || []).map(e => e.vehicle).find(v => v?.trip?.trip_id === l.tripId && v.position && now() - Number(v.timestamp || vehicleFeed.header?.timestamp || 0) < 180);
+        const bus = vehicle(l.tripId);
         if (i === 0 && prefs.approach && l.approach.length > 1 && now() < l.depart) {
           // From the stop the bus is heading to (when known), otherwise the last few stops before ours.
           const near = bus ? l.approach.findIndex(s => net.stops[s][0] === bus.stop_id) : -1;
@@ -241,7 +305,7 @@
       });
       walk(at(o.legs.at(-1).to), end, bounds);
     }
-    const signature = dest.id + (o?.key || '') + going + gps;
+    const signature = dest.id + (o?.key || '') + going + mini + gps;
     if (signature !== fitted) {
       fitted = signature;
       map.fitBounds(bounds, { top: going ? 30 : 120, bottom: 40, left: 40, right: 40 });
@@ -382,9 +446,9 @@
     $('message').hidden = true; $('app').hidden = false;
     places = allPlaces();
     dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
-    settings(); chips();
+    settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.0')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.1')).json(); } catch (e) {}
     startMap(key);
     compute(); locate(); refresh();
     setInterval(refresh, 15000);
