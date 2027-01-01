@@ -93,3 +93,48 @@ test('a delay given only in seconds is used', () => {
     stop_time_update: [{ stop_id: 'a', departure: { delay: 120 } }] } }] };
   assert.equal(plan(net, at(0), at(2), now, predictions(feed, now)).options[0].legs[0].depart, o0.legs[0].depart + 120);
 });
+
+const liveFeed = (id, updates, extra = {}) => ({ header: { timestamp: now }, entity: [{ id: '1', trip_update: { trip: { trip_id: id, ...extra }, stop_time_update: updates } }] });
+
+test('each stop takes its own delay', () => {
+  const o0 = plan(net, at(0), at(2), now).options[0], l = o0.legs[0];
+  const o = plan(net, at(0), at(2), now, predictions(liveFeed(l.tripId, [{ stop_id: 'a', departure: { delay: 480 } }, { stop_id: 'c', arrival: { delay: 120 } }]), now)).options.find(x => x.legs[0].tripId === l.tripId);
+  assert.equal(o.legs[0].depart, l.depart + 480);
+  assert.equal(o.legs[0].arrive, l.arrive + 120);
+});
+
+test('a bus 25 minutes late is not shown on time', () => {
+  const l = plan(net, at(0), at(2), now).options[0].legs[0];
+  const o = plan(net, at(0), at(2), now, predictions(liveFeed(l.tripId, [{ stop_id: 'a', departure: { delay: 1500 } }]), now)).options.find(x => x.legs[0].tripId === l.tripId);
+  assert.equal(o.legs[0].depart, l.depart + 1500);
+});
+
+test('after boarding a growing delay moves the arrival only; a lost feed keeps it; a cancellation is seen', () => {
+  const { retime } = require('../web/planner.js');
+  const o = plan(net, at(0), at(2), now).options[0], l = { ...o.legs[0] };
+  retime(net, o, predictions(liveFeed(l.tripId, [{ stop_id: 'c', arrival: { time: l.arrive + 900 } }]), now));
+  assert.equal(o.legs[0].depart, l.depart);
+  assert.equal(o.legs[0].arrive, l.arrive + 900);
+  retime(net, o, {});
+  assert.equal(o.legs[0].arrive, l.arrive + 900);
+  assert.equal(o.legs[0].old, true);
+  retime(net, o, predictions(liveFeed(l.tripId, [], { schedule_relationship: 'CANCELED' }), now));
+  assert.equal(o.legs[0].canceled, true);
+});
+
+test('a delay reported only before the boarding stop reaches a running trip', () => {
+  const { retime } = require('../web/planner.js');
+  const o = plan(net, at(1), at(2), now).options[0], l = { ...o.legs[0] };
+  assert.equal(net.stops[l.from][0], 'b');
+  retime(net, o, predictions(liveFeed(l.tripId, [{ stop_id: 'a', departure: { delay: 900 } }]), now));
+  assert.equal(o.legs[0].depart, l.depart + 900);
+});
+
+test('a trip stored without its timetable does not gain the delay again on every poll', () => {
+  const { retime } = require('../web/planner.js');
+  const o = plan(net, at(0), at(2), now).options[0], depart = o.legs[0].depart;
+  delete o.legs[0].plan;
+  const p = predictions(liveFeed(o.legs[0].tripId, [{ stop_id: 'a', departure: { delay: 360 } }]), now);
+  retime(net, o, p); retime(net, o, p); retime(net, o, p);
+  assert.equal(o.legs[0].depart, depart + 360);
+});

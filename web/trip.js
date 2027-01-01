@@ -35,17 +35,27 @@
   }
 
   // ---- planning ----
+  // A lost feed must not put a late bus back on time: the last forecast is kept for ten minutes.
+  const memory = new Map();
+  function forecasts() {
+    const time = now(), fresh = Planner.predictions(tripFeed, time), out = {};
+    for (const [id, p] of Object.entries(fresh)) memory.set(id, { p, at: Math.min(time, Number(tripFeed?.header?.timestamp) || time) });
+    for (const [id, m] of memory) {
+      if (time - m.at > 600) memory.delete(id);
+      else out[id] = fresh[id] || { ...m.p, old: true };
+    }
+    return out;
+  }
   function compute() {
     if (!net || !dest) return;
     // A trip long past its arrival ends by itself, also in an app that was never closed.
     if (going && selected && now() > selected.arrive + 600) { leaveTrip(); selected = null; picked = null; }
-    result = Planner.plan(net, origin(), dest, now(), Planner.predictions(tripFeed, now()));
+    const predicted = forecasts();
+    result = Planner.plan(net, origin(), dest, now(), predicted);
     // While travelling the chosen trip stays, even after the bus has left the first stop.
-    const wanted = going ? selected : picked;
-    const same = result.options.find(o => o.key === wanted?.key) || result.options.find(o => o.legs[0].tripId === wanted?.legs[0].tripId);
-    if (!going) selected = same || result.options[0] || null;
-    else if (same) selected = same;
-    else if (selected) Planner.retime(net, selected, Planner.predictions(tripFeed, now()));
+    // On the way only its times change: a new search would move the boarding stop along with the rider.
+    if (going) { if (selected) Planner.retime(net, selected, predicted); }
+    else selected = result.options.find(o => o.key === picked?.key) || result.options.find(o => o.legs[0].tripId === picked?.legs[0].tripId) || result.options[0] || null;
     if (going) keep();
     render();
   }
@@ -75,7 +85,7 @@
   // Missed the bus: search again from here and go on with the next one.
   function takeNext(lost) {
     const skip = selected.legs[lost].tripId;
-    const next = Planner.plan(net, origin(), dest, now(), Planner.predictions(tripFeed, now())).options.find(o => !o.legs.some(l => l.tripId === skip));
+    const next = Planner.plan(net, origin(), dest, now(), forecasts()).options.find(o => !o.legs.some(l => l.tripId === skip));
     if (!next) { alert('Следующего рейса в ближайшие 3 часа не нашлось.'); return; }
     selected = next; startedAt = position; fitted = '';
     keep(); render();
@@ -157,7 +167,7 @@
     return d < 3600 ? minutes(d) + ' мин' : clock(o.leave);
   }
 
-  const source = o => o.legs.some(l => l.live) ? 'прогноз BusOne' : 'по расписанию';
+  const source = o => o.legs.some(l => l.old) ? 'нет свежих данных, прогноз мог устареть' : o.legs.some(l => l.live) ? 'прогноз BusOne' : 'по расписанию';
   const where = () => gps === 'ok' ? '' : gps === 'wait' ? ' · ищу вас, пока считаю от дома' : ' · нет геолокации, считаю от дома';
 
   // Where the bus of this leg is, in words: the map alone cannot say why there is no bus on it.
@@ -170,6 +180,15 @@
   }
 
   function stepCard(o) {
+    const off = going ? o.legs.findIndex(l => l.canceled && now() < l.arrive) : -1;
+    if (off >= 0) {
+      const card = el('div', 'next urgent'), title = el('strong', '', 'Рейс отменён: ');
+      title.append(badge(o.legs[off].number));
+      const next = el('button', 'go', 'Показать следующий'); next.type = 'button';
+      next.onclick = () => takeNext(off);
+      card.append(title, el('div', 'muted', 'был в ' + clock(o.legs[off].depart) + ' от ' + stopName(o.legs[off].from)), next);
+      return card;
+    }
     const lost = going ? Planner.missed(net, o, now(), position, startedAt) : -1;
     if (lost >= 0) {
       const card = el('div', 'next urgent'), title = el('strong', '', 'Похоже, вы не успеваете на ');
@@ -199,6 +218,7 @@
 
   // A web page cannot ring later by itself: Scriptable schedules the notification, three minutes ahead of leaving.
   function bell(o) {
+    if (o.legs.some(l => l.canceled)) return null;
     const when = o.leave - 180;
     if (when < now() + 30) return null;
     const text = 'Выйти в ' + clock(o.leave) + ': автобус ' + o.legs[0].number + ' в ' + clock(o.legs[0].depart) + ' от ' + stopName(o.legs[0].from);
@@ -484,7 +504,8 @@
   }
   async function refresh() {
     if (document.hidden) return;
-    [tripFeed, vehicleFeed] = await Promise.all([feed('trip-updates.json'), feed('vehicle-positions.json')]);
+    const [trips, vehicles] = await Promise.all([feed('trip-updates.json'), feed('vehicle-positions.json')]);
+    tripFeed = trips || tripFeed; vehicleFeed = vehicles || vehicleFeed;
     compute();
   }
 
@@ -525,7 +546,7 @@
       map?.setZoom(16);
     };
     // Fetched ahead: the phone allows copying only straight after a tap.
-    fetch('trento-reminder.js?v=v4.8.3').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
+    fetch('trento-reminder.js?v=v4.8.4').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
     $('menu-script').onclick = () => {
       navigator.clipboard?.writeText(script).then(
         () => alert('Скопировано. Откройте Scriptable, нажмите «+», вставьте и назовите скрипт Trento Reminder.'),
@@ -557,7 +578,7 @@
     if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.8.3')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.8.4')).json(); } catch (e) {}
     startMap(key);
     if (going) render(); else compute();
     locate(); refresh();

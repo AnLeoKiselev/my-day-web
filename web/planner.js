@@ -57,6 +57,20 @@
     return found.length === 1 ? found[0] : null;
   }
 
+  // A bus late by more than an hour, or early by more than twenty minutes, is taken for bad data.
+  const plausible = d => Number.isFinite(d) && d >= -1200 && d <= 3600;
+  function delayAt(p, stop, planned) {
+    const d = p.stops?.[stop] ? p.stops[stop] - planned : p.late?.[stop];
+    return plausible(d) ? d : undefined;
+  }
+  // The delay differs from stop to stop: each takes its own forecast, or the last one before it.
+  function stopDelays(net, idx, planned, p) {
+    const own = idx.map((n, i) => delayAt(p, net.stops[n][0], planned[i]));
+    let last = own.find(d => d !== undefined) ?? (plausible(p.delay) ? p.delay : undefined);
+    if (last === undefined) return null;
+    return own.map(d => (last = d ?? last));
+  }
+
   // predictions: { tripId: { canceled, route, stops: { stopId: unixTime }, late: { stopId: seconds }, delay } }
   function plan(net, from, to, now, predictions = {}, options = {}) {
     const horizon = now + (options.horizon || 3 * 3600);
@@ -71,24 +85,23 @@
       for (const t of net.trips) {
         const [number, service, , headsign, idx, secs, tripId, routeId, shape] = t;
         if (!day.active(service)) continue;
-        if (day.base + secs[secs.length - 1] < now - 600 || day.base + secs[0] > horizon) continue;
+        if (day.base + secs[secs.length - 1] < now - 3600 || day.base + secs[0] > horizon) continue;
         let p = predictions[tripId], feedId, shift = 0, live = false;
-        if (day.base + secs[0] < now + 5400 && day.base + secs[secs.length - 1] > now - 1800) {
+        if (day.base + secs[0] < now + 5400 && day.base + secs[secs.length - 1] > now - 3600) {
           if (!p) { feedId = sameBus(net, t, day.base, predictions, known); p = predictions[feedId]; }
         } else p = null;
         if (p) {
           if (p.canceled) continue;
-          const k = idx.findIndex((n, i) => (p.stops?.[net.stops[n][0]] || Number.isFinite(p.late?.[net.stops[n][0]])) && day.base + secs[i] >= now - 1200);
-          const stop = k >= 0 ? net.stops[idx[k]][0] : null;
-          const delta = k < 0 ? p.delay : p.stops?.[stop] ? p.stops[stop] - (day.base + secs[k]) : p.late[stop];
-          if (Number.isFinite(delta) && Math.abs(delta) <= 1200) { shift = delta; live = true; }
+          const delays = stopDelays(net, idx, secs.map(s => day.base + s), p);
+          if (delays) { shift = delays; live = true; }
         }
-        runs.push({ number: String(number), headsign, idx, times: secs.map(s => day.base + s + shift), tripId, feedId: feedId || undefined, routeId, shape, live, day: day.key });
+        const plan = secs.map(s => day.base + s), times = shift ? plan.map((t, i) => t + shift[i]) : plan;
+        runs.push({ number: String(number), headsign, idx, times, plan, old: live && !!p.old, tripId, feedId: feedId || undefined, routeId, shape, live, day: day.key });
       }
     }
 
     const leg = (run, a, b) => ({ number: run.number, headsign: run.headsign, tripId: run.tripId, feedId: run.feedId, routeId: run.routeId, shape: run.shape,
-      live: run.live, start: run.times[0], from: run.idx[a], to: run.idx[b], depart: run.times[a], arrive: run.times[b], stops: run.idx.slice(a, b + 1), approach: run.idx.slice(0, a + 1) });
+      live: run.live, old: run.old, plan: run.plan.slice(a, b + 1), start: run.times[0], from: run.idx[a], to: run.idx[b], depart: run.times[a], arrive: run.times[b], stops: run.idx.slice(a, b + 1), approach: run.idx.slice(0, a + 1) });
     const found = [], reach = new Map();
     const finish = (legs, startM, endM, gapM) => {
       const first = legs[0], last = legs[legs.length - 1];
@@ -167,12 +180,40 @@
     return out;
   }
 
+  function findRun(net, l) {
+    const t = net.trips.find(t => t[6] === l.tripId);
+    if (!t) return null;
+    const idx = t[4], secs = t[5];
+    let best = null;
+    for (const day of activeDays(net, l.depart)) idx.forEach((n, a) => {
+      const off = Math.abs(day.base + secs[a] - l.depart);
+      if (n === l.from && (!best || off < best.off)) best = { off, a, base: day.base };
+    });
+    const b = best ? idx.indexOf(l.to, best.a + 1) : -1;
+    return b < 0 ? null : { idx, planned: secs.map(s => best.base + s), a: best.a, b };
+  }
+
   // A chosen trip keeps getting fresh forecasts after the search has stopped offering it.
   function retime(net, option, predicted) {
     for (const l of option.legs) {
-      const p = predicted[l.feedId || l.tripId], stop = net.stops[l.from][0];
-      const delta = p?.stops?.[stop] ? p.stops[stop] - l.depart : NaN;
-      if (Number.isFinite(delta) && Math.abs(delta) <= 1200) { l.depart += delta; l.arrive += delta; l.start += delta; l.live = true; }
+      const p = predicted[l.feedId || l.tripId];
+      // Without fresh data the last forecast stays, marked as old.
+      if (!p) { if (l.live) l.old = true; continue; }
+      l.canceled = !!p.canceled;
+      if (p.canceled) continue;
+      // The whole run is read from the timetable: a delay may be reported only before the boarding stop,
+      // and a trip stored by an older version carries no scheduled times of its own.
+      const run = findRun(net, l);
+      if (!run) continue;
+      const { idx, planned, a, b } = run, delays = stopDelays(net, idx, planned, p);
+      if (!delays) continue;
+      // Stops the bus has passed leave the feed: then the departure stays as it was.
+      const behind = idx.slice(0, a + 1).some((n, i) => delayAt(p, net.stops[n][0], planned[i]) !== undefined);
+      if (behind || (Object.keys(p.stops || {}).length + Object.keys(p.late || {}).length === 0)) {
+        const move = planned[a] + delays[a] - l.depart; l.depart += move; l.start += move;
+      }
+      l.arrive = planned[b] + delays[b];
+      l.live = true; l.old = !!p.old;
     }
     option.arrive = option.legs.at(-1).arrive + option.walkEnd;
     option.leave = option.legs[0].depart - option.walkStart;
