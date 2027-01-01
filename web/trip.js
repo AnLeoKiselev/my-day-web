@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const CONFIG = 'bus-config', PREFS = 'trip-prefs', PLACES = 'trip-places';
+  const CONFIG = 'bus-config', PREFS = 'trip-prefs', PLACES = 'trip-places', ACTIVE = 'trip-active';
   const FEEDS = 'https://proxy.busone.app/trentino/gtfs-rt/';
   // The entrance used by the footpath graph; the centre is an area, any stop inside it counts.
   const HOME = { id: 'home', name: 'Дом', lat: 46.05928, lon: 11.13188 };
@@ -15,7 +15,7 @@
   const custom = read(PLACES, []).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
 
   let net, map, libs, position = null, gps = 'wait', dest = null, result = { options: [], walkOnly: null }, selected = null, going = false;
-  let mini = false, tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
+  let startedAt = null, mini = false, tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
 
   const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
   const now = () => Date.now() / 1000;
@@ -41,11 +41,43 @@
     if (!going) selected = same || result.options[0] || null;
     else if (same) selected = same;
     else if (selected) Planner.retime(net, selected, Planner.predictions(tripFeed, now()));
+    if (going) keep();
     render();
   }
 
+  // The trip in progress is stored, so a restarted app returns to it.
+  function keep() {
+    write(ACTIVE, { dest: { id: dest.id, name: dest.name, lat: dest.lat, lon: dest.lon, radius: dest.radius }, startedAt, mini,
+      stopIds: selected.legs.map(l => net.stops[l.from][0]), option: selected });
+  }
+  function leaveTrip() {
+    going = false; mini = false; startedAt = null; fitted = '';
+    wake?.release?.();
+    try { localStorage.removeItem(ACTIVE); } catch (e) {}
+  }
+  const stayAwake = () => navigator.wakeLock?.request('screen').then(l => { wake = l; }, () => {});
+  function resume() {
+    const saved = read(ACTIVE, null);
+    // A new timetable may renumber the stops: then the stored trip no longer means anything.
+    const fits = saved?.option?.legs?.every((l, i) => net.stops[l.from]?.[0] === saved.stopIds?.[i] && net.stops[l.to]);
+    if (!fits || now() > saved.option.arrive + 600) return false;
+    dest = saved.dest; selected = saved.option; startedAt = saved.startedAt; mini = !!saved.mini; going = true;
+    result = { options: [selected], walkOnly: null };
+    stayAwake();
+    return true;
+  }
+
+  // Missed the bus: search again from here and go on with the next one.
+  function takeNext(lost) {
+    const skip = selected.legs[lost].tripId;
+    const next = Planner.plan(net, origin(), dest, now(), Planner.predictions(tripFeed, now())).options.find(o => !o.legs.some(l => l.tripId === skip));
+    if (!next) { alert('Следующего рейса в ближайшие 3 часа не нашлось.'); return; }
+    selected = next; startedAt = position; fitted = '';
+    keep(); render();
+  }
+
   function setDestination(place) {
-    dest = place; selected = null; going = false; mini = false; fitted = '';
+    leaveTrip(); dest = place; selected = null;
     $('q').value = ''; $('results').hidden = true;
     chips(); compute();
   }
@@ -133,6 +165,15 @@
   }
 
   function stepCard(o) {
+    const lost = going ? Planner.missed(net, o, now(), position, startedAt) : -1;
+    if (lost >= 0) {
+      const card = el('div', 'next urgent'), title = el('strong', '', 'Похоже, вы не успеваете на ');
+      title.append(badge(o.legs[lost].number));
+      const next = el('button', 'go', 'Показать следующий'); next.type = 'button';
+      next.onclick = () => takeNext(lost);
+      card.append(title, el('div', 'muted', 'отправление в ' + clock(o.legs[lost].depart) + ' от ' + stopName(o.legs[lost].from)), next);
+      return card;
+    }
     const s = Planner.nextStep(net, o, now(), position), card = el('div', 'next' + (s.kind === 'off' ? ' urgent' : ''));
     const title = el('strong', '', s.title);
     if (['wait', 'walk', 'ride', 'off'].includes(s.kind)) title.append(' ', badge(o.legs[s.leg].number));
@@ -158,7 +199,7 @@
     sheet.append(head, chain(o), el('div', 'muted', 'от ' + stopName(o.legs[0].from) + (o.legs.length > 1 ? ' · пересадка: ' + stopName(o.legs[1].from) : '') + ' · ' + source(o) + where()));
     if (result.walkOnly && result.walkOnly.sec < 1500) sheet.append(el('div', 'muted', 'Или целиком пешком: ' + minutes(result.walkOnly.sec) + ' мин'));
     const go = el('button', 'go', 'Поехали'); go.type = 'button';
-    go.onclick = () => { going = true; fitted = ''; navigator.wakeLock?.request('screen').then(l => { wake = l; }, () => {}); render(); };
+    go.onclick = () => { going = true; startedAt = position; fitted = ''; stayAwake(); keep(); render(); };
     sheet.append(go);
     const others = result.options.filter(x => x.key !== o.key);
     if (others.length) {
@@ -175,7 +216,12 @@
 
   function renderTrip(sheet) {
     const o = selected;
-    sheet.append(el('strong', '', dest.name), el('div', 'muted', 'прибытие в ' + clock(o.arrive) + ' · ' + source(o)), stepCard(o));
+    const head = el('div', 'head top'), title = el('div'), close = el('button', 'close', '✕');
+    close.type = 'button'; close.setAttribute('aria-label', 'Выйти из поездки');
+    close.onclick = () => { leaveTrip(); compute(); };
+    title.append(el('strong', '', dest.name), el('div', 'muted', 'прибытие в ' + clock(o.arrive) + ' · ' + source(o)));
+    head.append(title, close);
+    sheet.append(head, stepCard(o));
     const step = (time, title, note, until, line) => {
       const row = el('div', 'step' + (now() > until ? ' done' : '')), body = el('div'), head = el('strong', '', title);
       if (line) head.append(' ', badge(line));
@@ -194,7 +240,7 @@
     });
     step(o.arrive, 'На месте', o.walkEnd > 45 ? minutes(o.walkEnd) + ' мин пешком от остановки' : 'остановка у цели', o.arrive + 600);
     const back = el('button', 'back', 'Другие варианты'); back.type = 'button';
-    back.onclick = () => { going = false; fitted = ''; wake?.release?.(); compute(); };
+    back.onclick = () => { leaveTrip(); compute(); };
     sheet.append(back);
   }
 
@@ -214,6 +260,7 @@
   function fold(down) {
     if (!selected) return;
     mini = down; fitted = '';
+    if (going) keep();
     $('sheet').scrollTop = 0;
     render();
   }
@@ -445,12 +492,13 @@
     if (!key) return setup();
     $('message').hidden = true; $('app').hidden = false;
     places = allPlaces();
-    dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
+    if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.1')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.2')).json(); } catch (e) {}
     startMap(key);
-    compute(); locate(); refresh();
+    if (going) render(); else compute();
+    locate(); refresh();
     setInterval(refresh, 15000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   }

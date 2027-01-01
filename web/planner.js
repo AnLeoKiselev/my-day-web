@@ -156,6 +156,19 @@
     return option;
   }
 
+  // The index of the leg whose bus has been missed, or -1. Without a position nothing can be claimed.
+  function missed(net, o, now, position, startedAt) {
+    if (!position) return -1;
+    const stop = i => ({ lat: net.stops[i][2], lon: net.stops[i][3] });
+    for (let i = 0; i < o.legs.length; i++) {
+      const l = o.legs[i], waiting = meters(position, stop(l.from)) < 100;
+      if (now > l.depart + 90 && now < l.arrive + 600 && (waiting || (i === 0 && startedAt && meters(position, startedAt) < 100 && meters(position, stop(l.to)) > 300))) return i;
+    }
+    // Still before the first stop and too far to make it.
+    const first = o.legs[0];
+    return now < first.depart && walkSec(meters(position, stop(first.from))) > first.depart - now + 90 ? 0 : -1;
+  }
+
   // What the traveller should do right now. position may be null.
   function nextStep(net, o, now, position) {
     const name = i => net.stops[i][1], close = (i, m) => !!position && meters(position, { lat: net.stops[i][2], lon: net.stops[i][3] }) < m;
@@ -177,7 +190,7 @@
     return { kind: 'done', title: 'Вы на месте', until: null, note: '' };
   }
 
-  const api = { retime, nextStep, plan, predictions, meters, walkSec, serviceStart };
+  const api = { missed, retime, nextStep, plan, predictions, meters, walkSec, serviceStart };
   root.Planner = api;
   if (typeof module === 'object') module.exports = api;
 })(typeof window === 'object' ? window : globalThis);

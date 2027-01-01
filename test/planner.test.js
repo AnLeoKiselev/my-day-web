@@ -66,3 +66,13 @@ test('a chosen trip takes a fresh forecast', () => {
   assert.equal(o.arrive, now + 22 * 60);
   assert.equal(o.legs[0].live, true);
 });
+
+test('a missed bus is noticed only when the position shows it', () => {
+  const { missed } = require('../web/planner.js');
+  const o = plan(net, at(0), at(2), now).options[0], depart = o.legs[0].depart;
+  assert.equal(missed(net, o, depart - 60, at(0)), -1);
+  assert.equal(missed(net, o, depart + 120, at(0)), 0);
+  assert.equal(missed(net, o, depart + 120, at(1)), -1);
+  assert.equal(missed(net, o, depart + 120, null), -1);
+  assert.equal(missed(net, o, depart - 60, { lat: 45.99, lon: 11.0 }), 0);
+});
