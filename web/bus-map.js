@@ -704,6 +704,66 @@ function betweenStops(v){
     return p&&p.dist<=300?p.point:pointAt(path,(lo+hi)/2);
   }catch(e){return null}
 }
+// The feed only says which stop a bus is heading to, so on its own the dot jumps from stop to stop.
+// Here it glides along the route line, taking as long as the timetable gives for that stretch.
+const glides=new Map();
+const secondsOf=t=>{const [h,m,sec]=String(t).split(":").map(Number);return h*3600+m*60+(sec||0)};
+function glideTrack(v){
+  const t=v.trip;if(!t||v.current==null)return null;
+  const raw=shapes[t.shape];if(!raw||raw.length<2)return null;
+  const path=raw.map(x=>({lat:Number(x[0]),lng:Number(x[1])}));
+  const indices=align(t,raw,path);if(!indices)return null;
+  const ci=t.stops.findIndex(x=>x.sequence===v.current);if(ci<0)return null;
+  const along=[0];for(let i=1;i<path.length;i++)along.push(along[i-1]+meters(path[i-1],path[i]));
+  const at=i=>{const n=Math.floor(i);return n>=along.length-1?along[along.length-1]:along[n]+(along[n+1]-along[n])*(i-n)};
+  return {t,path,along,ci,lo:at(indices[Math.max(0,ci-1)]),hi:at(indices[ci]),prev:pointAt(path,indices[Math.max(0,ci-1)])};
+}
+function glidePoint(g,d){
+  const a=g.along;let i=1;while(i<a.length-1&&a[i]<d)i++;
+  const f=a[i]===a[i-1]?0:Math.max(0,Math.min(1,(d-a[i-1])/(a[i]-a[i-1])));
+  return pointAt(g.path,i-1+f);
+}
+const glided=(g,time)=>g.from+(g.to-g.from)*Math.max(0,Math.min(1,(time-g.t0)/g.dur));
+// Returns where the dot is now and where its current stretch began, or null when the route is unknown.
+function glide(v){
+  try{
+    const track=glideTrack(v);if(!track){glides.delete(v.id);return null}
+    const time=Date.now(),old=glides.get(v.id),key=track.t.shape+"|"+v.trip.stops.length+"|"+v.day;
+    let g=old&&old.key===key?old:null;
+    if(!g||g.ci!==track.ci||g.stopped!==!!v.stopped){
+      const {t,ci,lo,hi}=track;
+      let planned=ci?secondsOf(t.stops[ci].arrival)-secondsOf(t.stops[ci-1].departure):0;
+      if(!(planned>=20))planned=Math.max(20,(hi-lo)/6);
+      let from,to=hi,dur=planned;
+      if(g){
+        from=glided(g,time);
+        if(from>hi+200||lo-from>600)from=lo;else if(from>hi)to=from;
+      }else{
+        // First sight of this bus: guess how far it is from the timetable and its delay.
+        const clock=new Date(),day=clock.getHours()*3600+clock.getMinutes()*60+clock.getSeconds();
+        let since=ci?(day-secondsOf(t.stops[ci-1].departure)-(Number(v.delay)||0))%86400:0;
+        if(since>43200)since-=86400;if(since<-43200)since+=86400;
+        const f=since>=-600&&since<=3600?Math.max(0,Math.min(1,since/planned)):.3;
+        from=lo+(hi-lo)*f;dur=planned*(1-f);
+      }
+      if(v.stopped||!ci)dur=3;
+      g={key,ci,stopped:!!v.stopped,from,to,t0:time,dur:Math.max(1,dur)*1000};
+    }
+    Object.assign(g,{path:track.path,along:track.along,prev:track.prev,key});
+    glides.set(v.id,g);
+    return {point:glidePoint(g,glided(g,time)),prev:g.prev};
+  }catch(e){glides.delete(v.id);return null}
+}
+function glideStep(){
+  if(document.hidden)return;
+  const time=Date.now();
+  for(const [id,m] of busMarkers){
+    const g=glides.get(id);if(!g)continue;
+    const d=glided(g,time);
+    if(g.shown!=null&&Math.abs(d-g.shown)<.5)continue;
+    g.shown=d;m.position=glidePoint(g,d);
+  }
+}
 function busMarker(v,pos,sel){
   let m=busMarkers.get(v.id);
   if(!m){
@@ -756,20 +816,21 @@ function render(){
   for(const v of visible){
     const sel=lastPopup===v.id;
     let route={};
+    const motion=glide(v);
     if(sel&&!v.hide){
-      route=routePart(v);
+      route=routePart(motion?{...v,lat:motion.prev.lat,lng:motion.prev.lng}:v);
       if(!route.points&&chosen){const t=staticTrip(chosen.geometryTrip||chosen.matched?.trip||chosen.trip);if(t){const targets=t.stops.filter(st=>norm(st.id)===norm(s.id)&&st.sequence>=v.current);if(targets.length===1&&v.current!=null)route=routePart({...v,trip:t,targetSequence:targets[0].sequence,inferred:true})}}
       if(route.points&&route.points.length>1&&route.length>10&&!v.stale){draw(route.points,color(v.number),v.confirmed&&!v.inferred);approachDrawn=true;fitRoute(fitSet(route.points))}
       else{
         routeNote="Подъезд: "+(route.reason||"нет геометрии");
       }
     }
-    const pos=sel&&route.points&&route.snapDist<=30?route.points[0]:(betweenStops(v)||{lat:v.lat,lng:v.lng});
+    const pos=motion?motion.point:sel&&route.points&&route.snapDist<=30?route.points[0]:{lat:v.lat,lng:v.lng};
     const m=busMarker(v,pos,sel);
     seen.add(v.id);
     if(sel&&debugVisible)popup(v,route,m);
   }
-  for(const [id,m] of busMarkers)if(!seen.has(id)){m.map=null;busMarkers.delete(id)}
+  for(const [id,m] of busMarkers)if(!seen.has(id)){m.map=null;busMarkers.delete(id);glides.delete(id)}
   let plannedDrawn=false;
   if(chosen&&!approachDrawn&&!matched){
     const pl=plannedLine(chosen);
@@ -823,7 +884,8 @@ async function refresh(){
   finally{clearTimeout(timeout);working=false;render()}
 }
 function tick(){document.querySelectorAll("[data-eta]").forEach(x=>{x.textContent=(x.dataset.human?humanEta:label)(Number(x.dataset.eta));x.classList.toggle("now",x.textContent==="СЕЙЧАС"||x.textContent==="сейчас")})}
-function startTimers(){stopTimers();pollTimer=setInterval(refresh,POLL_MS);tickTimer=setInterval(tick,1000)}
+let glideTimer=null;
+function startTimers(){stopTimers();if(!glideTimer)glideTimer=setInterval(glideStep,100);pollTimer=setInterval(refresh,POLL_MS);tickTimer=setInterval(tick,1000)}
 let meDir=null,meArrow=null,walkLine=null,compassOn=false,paintQueued=false;
 function meEl(){const d=el("div","me"),i=el("i");meArrow=i;if(d.append)d.append(i);return d}
 function paintMe(){
