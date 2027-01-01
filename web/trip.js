@@ -1,0 +1,394 @@
+// The bus tab: where to go → when to leave, which bus, the route; «Поехали» shows it step by step.
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const CONFIG = 'bus-config', PREFS = 'trip-prefs', PLACES = 'trip-places';
+  const FEEDS = 'https://proxy.busone.app/trentino/gtfs-rt/';
+  // The entrance used by the footpath graph; the centre is an area, any stop inside it counts.
+  const HOME = { id: 'home', name: 'Дом', lat: 46.05928, lon: 11.13188 };
+  const CENTER = { id: 'center', name: 'Центр', lat: 46.0672, lon: 11.1212, radius: 650 };
+  const LINE_COLORS = { 2: '#c2410c', 7: '#00807a', 18: '#3949ab' };
+
+  const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
+  const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } };
+  const prefs = Object.assign({ d3: true, approach: true, ride: true }, read(PREFS, {}));
+  const custom = read(PLACES, []).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+
+  let net, map, libs, position = null, gps = 'wait', dest = null, result = { options: [], walkOnly: null }, selected = null, going = false;
+  let tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
+
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+  const now = () => Date.now() / 1000;
+  const clock = t => new Date(t * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+  const minutes = s => Math.max(1, Math.round(s / 60));
+  const color = n => { const c = net.colors?.[n]?.c; return LINE_COLORS[n] || (c ? '#' + c : '#527ea8'); };
+  const badge = n => { const b = el('span', 'line', n); b.style.background = color(n); return b; };
+  const stopName = i => net.stops[i][1];
+  const at = i => ({ lat: net.stops[i][2], lng: net.stops[i][3] });
+  const origin = () => position || HOME;
+
+  function allPlaces() {
+    const rink = net.stops.find(s => String(s[1]).toLowerCase().replace(/[^a-z]/g, '').includes('parcheggioghiaie'));
+    return [HOME, ...(rink ? [{ id: 'rink', name: 'Хоккей', lat: rink[2], lon: rink[3] }] : []), CENTER, ...custom];
+  }
+
+  // ---- planning ----
+  function compute() {
+    if (!net || !dest) return;
+    result = Planner.plan(net, origin(), dest, now(), Planner.predictions(tripFeed, now()));
+    // While travelling the chosen trip stays, even after the bus has left the first stop.
+    const same = result.options.find(o => o.key === selected?.key) || result.options.find(o => o.legs[0].tripId === selected?.legs[0].tripId);
+    if (!going) selected = same || result.options[0] || null;
+    render();
+  }
+
+  function setDestination(place) {
+    dest = place; selected = null; going = false; fitted = '';
+    $('q').value = ''; $('results').hidden = true;
+    chips(); compute();
+  }
+
+  function chips() {
+    const box = $('chips');
+    box.replaceChildren(...places.map(p => {
+      const b = el('button', dest && p.id === dest.id ? 'on' : '', p.name);
+      b.type = 'button';
+      b.onclick = () => setDestination(p);
+      return b;
+    }));
+    if (dest && !places.some(p => p.id === dest.id)) {
+      const save = el('button', '', '+ Сохранить'); save.type = 'button';
+      save.onclick = () => {
+        const name = prompt('Название места', dest.name)?.trim();
+        if (!name) return;
+        const place = { id: 'p' + Date.now(), name, lat: dest.lat, lon: dest.lon };
+        custom.push(place);
+        if (!write(PLACES, custom)) alert('Телефон не дал сохранить место.');
+        places = allPlaces(); setDestination(place);
+      };
+      box.prepend(save);
+    } else if (dest && String(dest.id).startsWith('p')) {
+      const remove = el('button', '', 'Удалить'); remove.type = 'button';
+      remove.onclick = () => {
+        if (!confirm('Удалить место «' + dest.name + '»?')) return;
+        custom.splice(custom.findIndex(p => p.id === dest.id), 1); write(PLACES, custom);
+        places = allPlaces(); setDestination(places[0]);
+      };
+      box.append(remove);
+    }
+  }
+
+  // ---- bottom sheet ----
+  function chain(o) {
+    const row = el('div', 'chain');
+    const add = x => { if (row.childNodes.length) row.append(el('span', 'muted', '›')); row.append(x); };
+    add(el('span', '', 'пешком ' + minutes(o.walkStart) + ' мин'));
+    for (const l of o.legs) {
+      const part = el('span'); part.append(badge(l.number), ' ' + clock(l.depart)); add(part);
+    }
+    if (o.walkEnd > 45) add(el('span', '', 'пешком ' + minutes(o.walkEnd) + ' мин'));
+    return row;
+  }
+
+  function leaveText(o) {
+    const d = o.leave - now();
+    if (d < 30) return 'сейчас';
+    return d < 3600 ? minutes(d) + ' мин' : clock(o.leave);
+  }
+
+  const source = o => o.legs.some(l => l.live) ? 'прогноз BusOne' : 'по расписанию';
+  const where = () => gps === 'ok' ? '' : gps === 'wait' ? ' · ищу вас, пока считаю от дома' : ' · нет геолокации, считаю от дома';
+
+  function renderPlan(sheet) {
+    if (!dest) { sheet.append(el('p', 'muted', 'Выберите место сверху или нажмите точку на карте.')); return; }
+    const o = selected;
+    if (!o) {
+      sheet.append(el('strong', '', dest.name));
+      sheet.append(el('p', 'muted', result.walkOnly ? 'Пешком ' + minutes(result.walkOnly.sec) + ' мин. Автобуса быстрее в ближайшие 3 часа нет.' : 'В ближайшие 3 часа подходящих рейсов не нашлось.' + where()));
+      return;
+    }
+    const head = el('div', 'head'), left = el('div'), right = el('div', 'right muted', dest.name + ' · будете в');
+    left.append(el('div', 'muted', o.leave - now() < 3600 ? 'Выходите через' : 'Выходите в'), el('div', 'big', leaveText(o)));
+    right.append(el('b', '', clock(o.arrive)));
+    head.append(left, right);
+    sheet.append(head, chain(o), el('div', 'muted', 'от ' + stopName(o.legs[0].from) + (o.legs.length > 1 ? ' · пересадка: ' + stopName(o.legs[1].from) : '') + ' · ' + source(o) + where()));
+    if (result.walkOnly && result.walkOnly.sec < 1500) sheet.append(el('div', 'muted', 'Или целиком пешком: ' + minutes(result.walkOnly.sec) + ' мин'));
+    const go = el('button', 'go', 'Поехали'); go.type = 'button';
+    go.onclick = () => { going = true; fitted = ''; navigator.wakeLock?.request('screen').then(l => { wake = l; }, () => {}); render(); };
+    sheet.append(go);
+    const others = result.options.filter(x => x.key !== o.key);
+    if (others.length) {
+      const list = el('div', 'others');
+      for (const x of others) {
+        const b = el('button'); b.type = 'button';
+        b.append(...x.legs.map(l => badge(l.number)), el('span', '', 'выйти в ' + clock(x.leave)), el('span', '', 'на месте ' + clock(x.arrive)));
+        b.onclick = () => { selected = x; fitted = ''; render(); };
+        list.append(b);
+      }
+      sheet.append(list);
+    }
+  }
+
+  // The stop before the one to get off at: once we are there, it is time to get up.
+  function getOffSoon(o) {
+    if (gps !== 'ok') return null;
+    return o.legs.find(l => l.stops.length > 1 && now() >= l.depart && now() <= l.arrive + 300 &&
+      Planner.meters(position, { lat: net.stops[l.stops.at(-2)][2], lon: net.stops[l.stops.at(-2)][3] }) < 200) || null;
+  }
+
+  function renderTrip(sheet) {
+    const o = selected, soon = getOffSoon(o);
+    if (soon) sheet.append(el('div', 'alert', 'Выходите на следующей: ' + stopName(soon.to)));
+    sheet.append(el('strong', '', dest.name), el('div', 'muted', 'прибытие в ' + clock(o.arrive) + ' · ' + source(o)));
+    const step = (time, title, note, until, line) => {
+      const row = el('div', 'step' + (now() > until ? ' done' : '')), body = el('div'), head = el('strong', '', title);
+      if (line) head.append(' ', badge(line));
+      body.append(head, el('span', 'muted', note));
+      row.append(el('time', '', clock(time)), body);
+      sheet.append(row);
+    };
+    step(o.leave, 'Выходите', minutes(o.walkStart) + ' мин пешком до ' + stopName(o.legs[0].from), o.legs[0].depart);
+    o.legs.forEach((l, i) => {
+      step(l.depart, 'Садитесь на', 'в сторону ' + (l.headsign || stopName(l.stops.at(-1))), l.depart + 30, l.number);
+      step(l.arrive, 'Выйдите: ' + stopName(l.to), (l.stops.length - 1) + ' ост. · предупредим за одну, пока экран открыт', l.arrive + 60);
+    });
+    step(o.arrive, 'На месте', o.walkEnd > 45 ? minutes(o.walkEnd) + ' мин пешком от остановки' : 'остановка у цели', o.arrive + 600);
+    const back = el('button', 'back', 'Другие варианты'); back.type = 'button';
+    back.onclick = () => { going = false; fitted = ''; wake?.release?.(); compute(); };
+    sheet.append(back);
+  }
+
+  function render() {
+    const sheet = $('sheet'), scroll = sheet.scrollTop;
+    sheet.replaceChildren();
+    $('app').classList.toggle('trip', going && !!selected);
+    if (going && selected) renderTrip(sheet); else renderPlan(sheet);
+    sheet.scrollTop = scroll;
+    draw();
+  }
+
+  // ---- map ----
+  // The stretch of the route shape between the stops; straight lines between stops when the shape does not fit.
+  function path(leg, stops) {
+    const shape = net.shapes?.[leg.shape];
+    if (shape && stops.length > 1) {
+      let from = 0;
+      const idx = [];
+      for (const s of stops) {
+        let best = -1, d = Infinity;
+        for (let i = from; i < shape.length; i++) {
+          const m = Planner.meters({ lat: net.stops[s][2], lon: net.stops[s][3] }, { lat: shape[i][0], lon: shape[i][1] });
+          if (m < d) { d = m; best = i; }
+          if (d < 40 && m > d + 150) break;
+        }
+        if (best < 0 || d > 90) break;
+        idx.push(best); from = best;
+      }
+      if (idx.length === stops.length && idx.at(-1) > idx[0]) return shape.slice(idx[0], idx.at(-1) + 1).map(p => ({ lat: p[0], lng: p[1] }));
+    }
+    return stops.map(at);
+  }
+
+  function line(points, options) { drawn.push(new libs.Polyline(Object.assign({ map, path: points, clickable: false }, options))); }
+  const dots = (colour, scale) => ({ strokeOpacity: 0, icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: colour, scale }, offset: '0', repeat: '14px' }] });
+  function pin(position, cls, title, text, background) {
+    const content = el('div', cls, text);
+    if (background) content.style.background = background;
+    markers.push(new libs.Marker({ map, position, content, title }));
+  }
+  function walk(a, b, bounds) {
+    const way = window.busWalk && window.walkRoute?.(window.busWalk, [a.lat, a.lng], [b.lat, b.lng]);
+    const points = way ? way.points.map(p => ({ lat: p[0], lng: p[1] })) : [a, b];
+    line(points, dots('#1d4ed8', 3));
+    points.forEach(p => bounds.extend(p));
+  }
+
+  function draw() {
+    if (!map) return;
+    for (const x of drawn) x.setMap(null);
+    for (const m of markers) m.map = null;
+    drawn = []; markers = [];
+    const me = { lat: origin().lat, lng: origin().lon }, bounds = new libs.LatLngBounds();
+    pin(me, 'me', position ? 'Вы здесь' : 'Дом');
+    bounds.extend(me);
+    if (!dest) return;
+    const end = { lat: dest.lat, lng: dest.lon };
+    markers.push(new libs.Marker({ map, position: end, title: dest.name, content: new libs.Pin({ background: '#c2410c', borderColor: '#fff', glyphColor: '#fff' }).element }));
+    bounds.extend(end);
+    const o = selected;
+    if (!o) {
+      if (result.walkOnly) walk(me, end, bounds);
+    } else {
+      walk(me, at(o.legs[0].from), bounds);
+      o.legs.forEach((l, i) => {
+        pin(at(l.from), 'stop', stopName(l.from));
+        pin(at(l.to), 'stop', stopName(l.to));
+        if (i) walk(at(o.legs[i - 1].to), at(l.from), bounds);
+        const ride = path(l, l.stops);
+        if (prefs.ride) { line(ride, { strokeColor: '#fff', strokeWeight: 9 }); line(ride, { strokeColor: color(l.number), strokeWeight: 5 }); }
+        ride.forEach(p => bounds.extend(p));
+        // Only the buses of this trip are shown: no strangers of the same line.
+        const bus = (vehicleFeed?.entity || []).map(e => e.vehicle).find(v => v?.trip?.trip_id === l.tripId && v.position && now() - Number(v.timestamp || vehicleFeed.header?.timestamp || 0) < 180);
+        if (i === 0 && prefs.approach && l.approach.length > 1 && now() < l.depart) {
+          // From the stop the bus is heading to (when known), otherwise the last few stops before ours.
+          const near = bus ? l.approach.findIndex(s => net.stops[s][0] === bus.stop_id) : -1;
+          const part = path(l, l.approach.slice(near >= 0 ? near : -6));
+          const points = bus && near >= 0 ? [{ lat: Number(bus.position.latitude), lng: Number(bus.position.longitude) }, ...part] : part;
+          line(points, dots(color(l.number), 4));
+          if (bus) points.forEach(p => bounds.extend(p));
+        }
+        if (bus) pin({ lat: Number(bus.position.latitude), lng: Number(bus.position.longitude) }, 'bus', 'Автобус №' + l.number + ' · расчётная позиция', l.number, color(l.number));
+      });
+      walk(at(o.legs.at(-1).to), end, bounds);
+    }
+    const signature = dest.id + (o?.key || '') + going + gps;
+    if (signature !== fitted) {
+      fitted = signature;
+      map.fitBounds(bounds, { top: going ? 30 : 120, bottom: 40, left: 40, right: 40 });
+    }
+  }
+
+  function startMap(key) {
+    window.initTripMap = async () => {
+      const maps = await google.maps.importLibrary('maps'), marker = await google.maps.importLibrary('marker'), core = await google.maps.importLibrary('core');
+      libs = { Polyline: maps.Polyline, Marker: marker.AdvancedMarkerElement, Pin: marker.PinElement, LatLngBounds: core.LatLngBounds };
+      map = new maps.Map($('map'), { center: { lat: origin().lat, lng: origin().lon }, zoom: 15, mapId: 'DEMO_MAP_ID', tilt: prefs.d3 ? 45 : 0, disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: true });
+      // Any tap on the map is a destination; Google's own places come with their name.
+      map.addListener('click', async event => {
+        event.stop?.();
+        $('results').hidden = true; $('menu').hidden = true;
+        if (going) return;
+        const id = 'tap' + Date.now();
+        setDestination({ id, name: 'Точка на карте', lat: event.latLng.lat(), lon: event.latLng.lng() });
+        if (!event.placeId) return;
+        try {
+          const { Place } = await google.maps.importLibrary('places');
+          const place = new Place({ id: event.placeId, requestedLanguage: 'ru' });
+          await place.fetchFields({ fields: ['displayName'] });
+          if (dest.id === id && place.displayName) { dest.name = place.displayName; chips(); render(); }
+        } catch (e) { /* Places API is not enabled: the point stays without a name. */ }
+      });
+      fitted = ''; draw();
+    };
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&callback=initTripMap&loading=async&v=quarterly&language=ru';
+    script.onerror = () => { $('map').textContent = 'Google Maps не загрузились. Маршрут всё равно посчитан ниже.'; };
+    document.body.append(script);
+  }
+
+  // ---- search: saved places and stops always, Google addresses when Places API is enabled ----
+  let searchTimer = null, searchNo = 0;
+  function row(title, note, pick) {
+    const b = el('button', '', title); b.type = 'button';
+    if (note) b.append(el('small', '', note));
+    b.onclick = pick;
+    return b;
+  }
+  async function search() {
+    const text = $('q').value.trim(), box = $('results'), mine = ++searchNo;
+    if (text.length < 2) { box.hidden = true; return; }
+    const low = text.toLowerCase(), seen = new Set();
+    const local = places.filter(p => p.name.toLowerCase().includes(low)).map(p => row(p.name, 'Моё место', () => setDestination(p)));
+    for (const s of net.stops) {
+      if (local.length >= 5 || seen.has(s[1]) || !String(s[1]).toLowerCase().includes(low)) continue;
+      seen.add(s[1]);
+      local.push(row(s[1], 'Остановка', () => setDestination({ id: 's' + s[0], name: s[1], lat: s[2], lon: s[3] })));
+    }
+    box.replaceChildren(...local);
+    box.hidden = false;
+    if (text.length < 3 || !googleSearch || !window.google?.maps?.importLibrary) {
+      if (!googleSearch) box.append(el('p', '', 'Поиск адресов Google не включён, ищу только остановки и мои места.'));
+      return;
+    }
+    try {
+      const { AutocompleteSuggestion, AutocompleteSessionToken } = await google.maps.importLibrary('places');
+      token ||= new AutocompleteSessionToken();
+      const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: text, sessionToken: token, language: 'ru', region: 'it', locationBias: { center: { lat: 46.067, lng: 11.121 }, radius: 15000 } });
+      if (mine !== searchNo) return;
+      for (const { placePrediction: p } of suggestions.slice(0, 5)) {
+        box.append(row(p.mainText?.text || p.text.text, p.secondaryText?.text, async () => {
+          try {
+            const place = p.toPlace();
+            await place.fetchFields({ fields: ['location'] });
+            token = null;
+            setDestination({ id: 'g' + Date.now(), name: p.mainText?.text || p.text.text, lat: place.location.lat(), lon: place.location.lng() });
+          } catch (e) { box.replaceChildren(el('p', '', 'Не получилось открыть это место. Нажмите его на карте.')); }
+        }));
+      }
+    } catch (e) {
+      googleSearch = false;
+      box.append(el('p', '', 'Поиск адресов Google не включён, ищу только остановки и мои места.'));
+    }
+  }
+
+  // ---- data ----
+  async function feed(name) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
+    try { return await (await fetch(FEEDS + name, { cache: 'no-store', signal: stop.signal })).json(); }
+    catch (e) { return null; }
+    finally { clearTimeout(timer); }
+  }
+  async function refresh() {
+    if (document.hidden) return;
+    [tripFeed, vehicleFeed] = await Promise.all([feed('trip-updates.json'), feed('vehicle-positions.json')]);
+    compute();
+  }
+
+  function locate() {
+    if (!navigator.geolocation) { gps = 'no'; return; }
+    navigator.geolocation.watchPosition(p => {
+      const next = { lat: p.coords.latitude, lon: p.coords.longitude };
+      const moved = !position || Planner.meters(position, next) > 25;
+      const first = gps !== 'ok';
+      position = next; gps = 'ok';
+      // Away from home the default is the way back, at home it is the rink.
+      if (first && dest?.auto) {
+        const pick = Planner.meters(position, HOME) < 800 ? places.find(x => x.id === 'rink') || CENTER : HOME;
+        dest = Object.assign({ auto: true }, pick); chips();
+      }
+      if (moved) compute();
+    }, () => { if (!position) { gps = 'no'; compute(); } }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 });
+  }
+
+  function settings() {
+    $('settings').onclick = () => { $('menu').hidden = !$('menu').hidden; $('results').hidden = true; };
+    for (const name of ['d3', 'approach', 'ride']) {
+      const box = $('pref-' + name);
+      box.checked = !!prefs[name];
+      box.onchange = () => { prefs[name] = box.checked; write(PREFS, prefs); map?.setTilt(prefs.d3 ? 45 : 0); draw(); };
+    }
+    $('menu-key').onclick = () => { $('menu').hidden = true; setup(); };
+  }
+
+  function setup() {
+    $('app').hidden = true; $('message').hidden = true; $('setup').hidden = false;
+    $('cfg-key').value = read(CONFIG, null)?.key || '';
+    $('setup').onsubmit = event => {
+      event.preventDefault();
+      if (!write(CONFIG, { key: $('cfg-key').value.trim() })) { $('setup-message').textContent = 'Телефон не дал сохранить ключ.'; return; }
+      location.reload();
+    };
+  }
+
+  async function start() {
+    try {
+      const response = await fetch('bus-net.json', { cache: 'no-cache' });
+      if (!response.ok) throw new Error('HTTP');
+      net = await response.json();
+    } catch (e) { $('message').textContent = 'Расписание не загрузилось. Откройте вкладку ещё раз.'; return; }
+    const key = read(CONFIG, null)?.key;
+    if (!key) return setup();
+    $('message').hidden = true; $('app').hidden = false;
+    places = allPlaces();
+    dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
+    settings(); chips();
+    $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.0')).json(); } catch (e) {}
+    startMap(key);
+    compute(); locate(); refresh();
+    setInterval(refresh, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  }
+  start();
+})();

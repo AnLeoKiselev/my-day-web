@@ -266,7 +266,7 @@
     if (view !== 'bus') return box.replaceChildren();
     if (box.firstChild) return;
     const frame = document.createElement('iframe');
-    frame.src = 'bus.html?v=v3.21';
+    frame.src = 'bus.html?v=v4.0';
     frame.title = 'Карта автобусов';
     frame.allow = 'geolocation';
     box.append(frame);

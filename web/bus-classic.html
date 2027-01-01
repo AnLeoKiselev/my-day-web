@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com; connect-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://proxy.busone.app; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="bus.css?v=v3.21">
+<link rel="stylesheet" href="bus-theme.css?v=v3.21" id="theme">
+<title>Автобусы</title>
+</head>
+<body>
+<div id="root"></div>
+<form id="setup" hidden>
+  <h2>Настройка карты</h2>
+  <p>Хранится только в этом телефоне.</p>
+  <label for="cfg-key">Ключ Google Maps</label><input id="cfg-key" type="password" autocomplete="off" required>
+  <button type="submit">Сохранить</button>
+  <p id="setup-message" role="status"></p>
+</form>
+<p id="message" role="status">Загружаю расписание…</p>
+<button id="settings" type="button" aria-label="Настройки карты" aria-expanded="false" hidden>⚙</button>
+<div id="menu" hidden>
+  <label>3D-карта<input id="pref-d3" type="checkbox" role="switch"></label>
+  <label>Линия прибывающего автобуса<input id="pref-approach" type="checkbox" role="switch"></label>
+  <label>Линия, куда он поедет<input id="pref-ride" type="checkbox" role="switch"></label>
+  <button id="menu-compass" type="button">Включить компас</button>
+  <button id="menu-key" type="button">Ключ Google Maps</button>
+</div>
+<script src="bus-walk.js?v=v3.21"></script>
+<script src="bus-map.js?v=v3.21"></script>
+<script src="bus.js?v=v3.21"></script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+// Trip planner over the compact timetable (bus-net.json): walk, one bus or two, walk.
+// Pure functions, no page or map in here, so it can be tested with node.
+(function (root) {
+  'use strict';
+  const TZ = 'Europe/Rome';
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const parts = ms => { const o = {}; for (const p of fmt.formatToParts(new Date(Math.floor(ms / 1000) * 1000))) if (p.type !== 'literal') o[p.type] = Number(p.value); return o; };
+  const offset = ms => { const p = parts(ms); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000; };
+  // GTFS counts seconds from "noon minus 12 h" of the service day, which also holds on clock-change days.
+  const serviceStart = (y, m, d) => { const noon = Date.UTC(y, m - 1, d, 12); return (noon - offset(noon)) / 1000 - 43200; };
+
+  const meters = (a, b) => {
+    const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r;
+    return Math.hypot(x, y) * 6371000;
+  };
+  // Streets are longer than the straight line; 1.25 m/s is an ordinary walking pace.
+  const walkSec = m => Math.round(m * 1.3 / 1.25);
+  const point = s => ({ lat: s[2], lon: s[3] });
+
+  function activeDays(net, now) {
+    const today = parts(now * 1000), days = [];
+    for (const shift of [-1, 0]) {
+      const date = new Date(Date.UTC(today.year, today.month - 1, today.day + shift));
+      const y = date.getUTCFullYear(), m = date.getUTCMonth() + 1, d = date.getUTCDate();
+      const key = String(y) + String(m).padStart(2, '0') + String(d).padStart(2, '0'), dow = date.getUTCDay();
+      const active = id => {
+        const e = Number(net.exceptions?.[id]?.[key]);
+        if (e === 1) return true;
+        if (e === 2) return false;
+        const c = net.calendar?.[id];
+        return !!(c && key >= c[0] && key <= c[1] && Number(c[2 + dow]));
+      };
+      days.push({ key, base: serviceStart(y, m, d), active });
+    }
+    return days;
+  }
+
+  function near(net, place, radius) {
+    const all = net.stops.map((s, i) => ({ i, m: meters(place, point(s)) })).sort((a, b) => a.m - b.m);
+    const inside = all.filter(x => x.m <= radius);
+    return inside.length ? inside : all.slice(0, 3).filter(x => x.m <= 2000);
+  }
+
+  // predictions: { tripId: { canceled, stops: { stopId: unixTime }, delay } }
+  function plan(net, from, to, now, predictions = {}, options = {}) {
+    const horizon = now + (options.horizon || 3 * 3600);
+    const origins = new Map(near(net, from, 700).map(x => [x.i, x.m]));
+    // A destination with a radius is an area ("the centre"): getting off anywhere inside it is arriving.
+    const targets = new Map(near(net, to, to.radius || 700).map(x => [x.i, to.radius && x.m <= to.radius ? 0 : x.m]));
+    const direct = meters(from, to);
+    const walkOnly = direct <= (options.maxWalk || 2500) ? { sec: walkSec(direct), meters: Math.round(direct * 1.3) } : null;
+
+    const runs = [];
+    for (const day of activeDays(net, now)) {
+      for (const t of net.trips) {
+        const [number, service, , headsign, idx, secs, tripId, routeId, shape] = t;
+        if (!day.active(service)) continue;
+        if (day.base + secs[secs.length - 1] < now - 600 || day.base + secs[0] > horizon) continue;
+        const p = predictions[tripId];
+        let shift = 0, live = false;
+        if (p && day.base + secs[0] < now + 5400 && day.base + secs[secs.length - 1] > now - 1800) {
+          if (p.canceled) continue;
+          const k = idx.findIndex((n, i) => p.stops?.[net.stops[n][0]] && day.base + secs[i] >= now - 1200);
+          const delta = k >= 0 ? p.stops[net.stops[idx[k]][0]] - (day.base + secs[k]) : p.delay;
+          if (Number.isFinite(delta) && Math.abs(delta) <= 1200) { shift = delta; live = true; }
+        }
+        runs.push({ number: String(number), headsign, idx, times: secs.map(s => day.base + s + shift), tripId, routeId, shape, live, day: day.key });
+      }
+    }
+
+    const leg = (run, a, b) => ({ number: run.number, headsign: run.headsign, tripId: run.tripId, routeId: run.routeId, shape: run.shape,
+      live: run.live, from: run.idx[a], to: run.idx[b], depart: run.times[a], arrive: run.times[b], stops: run.idx.slice(a, b + 1), approach: run.idx.slice(0, a + 1) });
+    const found = [], reach = new Map();
+    const finish = (legs, startM, endM, gapM) => {
+      const first = legs[0], last = legs[legs.length - 1];
+      found.push({ legs, walkStart: walkSec(startM), walkEnd: walkSec(endM), walkMeters: Math.round((startM + endM + gapM) * 1.3),
+        leave: first.depart - walkSec(startM), arrive: last.arrive + walkSec(endM) });
+    };
+
+    for (const run of runs) {
+      for (let a = 0; a < run.idx.length - 1; a++) {
+        const startM = origins.get(run.idx[a]);
+        if (startM === undefined || run.times[a] < now + walkSec(startM) - 30 || run.times[a] > horizon) continue;
+        let bestB = -1;
+        for (let b = a + 1; b < run.idx.length; b++) {
+          const stop = run.idx[b], endM = targets.get(stop);
+          if (endM !== undefined && (bestB < 0 || run.times[b] + walkSec(endM) < run.times[bestB] + walkSec(targets.get(run.idx[bestB])))) bestB = b;
+          const old = reach.get(stop);
+          if (!old || run.times[b] < old.arrive) reach.set(stop, { arrive: run.times[b], leg: leg(run, a, b), startM });
+        }
+        if (bestB >= 0) finish([leg(run, a, bestB)], startM, targets.get(run.idx[bestB]), 0);
+      }
+    }
+
+    if (options.transfers !== false) {
+      const reached = [...reach.keys()], cache = new Map();
+      const around = i => {
+        if (!cache.has(i)) cache.set(i, reached.map(j => ({ j, m: meters(point(net.stops[i]), point(net.stops[j])) })).filter(x => x.m <= 200));
+        return cache.get(i);
+      };
+      for (const run of runs) {
+        let board = null;
+        for (let b = 0; b < run.idx.length; b++) {
+          const endM = targets.get(run.idx[b]);
+          if (board && endM !== undefined) finish([board.first.leg, leg(run, board.k, b)], board.first.startM, endM, board.gap);
+          if (board || run.times[b] > horizon) continue;
+          for (const { j, m } of around(run.idx[b])) {
+            const first = reach.get(j), wait = run.times[b] - first.arrive - walkSec(m);
+            if (first.leg.tripId !== run.tripId && first.leg.number !== run.number && wait >= 60 && wait <= 2700) { board = { first, k: b, gap: m }; break; }
+          }
+        }
+      }
+    }
+
+    // Fewer changes wins unless changing saves more than five minutes; leaving later beats leaving earlier.
+    const cost = o => o.arrive + (o.legs.length - 1) * 300 + o.walkMeters / 10;
+    found.sort((x, y) => cost(x) - cost(y) || y.leave - x.leave);
+    const kept = [], seen = new Set();
+    for (const o of found) {
+      const key = o.legs.map(l => l.tripId + l.depart).join('|'), first = o.legs[0].tripId;
+      if (seen.has(first) || kept.some(k => k.leave >= o.leave && k.arrive <= o.arrive && k.legs.length <= o.legs.length)) continue;
+      if (walkOnly && o.arrive >= now + walkOnly.sec && walkOnly.sec <= 900) continue;
+      seen.add(first);
+      o.key = key;
+      kept.push(o);
+    }
+    kept.sort((x, y) => cost(x) - cost(y));
+    const best = kept.slice(0, 1), later = kept.slice(1).filter(o => o.arrive <= (best[0]?.arrive || 0) + 5400).sort((a, b) => a.leave - b.leave);
+    return { options: [...best, ...later].slice(0, 4), walkOnly };
+  }
+
+  function predictions(feed, now) {
+    const out = {};
+    for (const e of feed?.entity || []) {
+      const u = e.trip_update, id = u?.trip?.trip_id;
+      const stamp = Number(u?.timestamp || feed.header?.timestamp || 0);
+      if (!id || String(e.id || '').startsWith('phantom_') || now - stamp > 180 || now - stamp < -30) continue;
+      const stops = {};
+      for (const s of u.stop_time_update || []) {
+        const time = Number(s.departure?.time || s.arrival?.time || 0);
+        if (s.stop_id && time && !['SKIPPED', 'NO_DATA', '1', '2'].includes(String(s.schedule_relationship))) stops[s.stop_id] = time;
+      }
+      out[id] = { canceled: ['CANCELED', 'CANCELLED', '3'].includes(String(u.trip.schedule_relationship)), stops, delay: u.delay == null ? undefined : Number(u.delay) };
+    }
+    return out;
+  }
+
+  const api = { plan, predictions, meters, walkSec, serviceStart };
+  root.Planner = api;
+  if (typeof module === 'object') module.exports = api;
+})(typeof window === 'object' ? window : globalThis);
