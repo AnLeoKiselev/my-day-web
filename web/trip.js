@@ -21,6 +21,8 @@
   const now = () => Date.now() / 1000;
   const clock = t => new Date(t * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
   const minutes = s => Math.max(1, Math.round(s / 60));
+  // Door to door, walking included.
+  const span = o => { const m = minutes(o.arrive - o.leave); return m < 60 ? m + ' мин' : Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин'; };
   const color = n => { const c = net.colors?.[n]?.c; return LINE_COLORS[n] || (c ? '#' + c : '#527ea8'); };
   const badge = n => { const b = el('span', 'line', n); b.style.background = color(n); return b; };
   const stopName = i => net.stops[i][1];
@@ -194,7 +196,7 @@
     }
     const head = el('div', 'head'), left = el('div'), right = el('div', 'right muted', dest.name + ' · будете в');
     left.append(el('div', 'muted', o.leave - now() < 3600 ? 'Выходите через' : 'Выходите в'), el('div', 'big', leaveText(o)));
-    right.append(el('b', '', clock(o.arrive)));
+    right.append(el('b', '', clock(o.arrive)), el('span', '', 'в пути ' + span(o)));
     head.append(left, right);
     sheet.append(head, chain(o), el('div', 'muted', 'от ' + stopName(o.legs[0].from) + (o.legs.length > 1 ? ' · пересадка: ' + stopName(o.legs[1].from) : '') + ' · ' + source(o) + where()));
     if (result.walkOnly && result.walkOnly.sec < 1500) sheet.append(el('div', 'muted', 'Или целиком пешком: ' + minutes(result.walkOnly.sec) + ' мин'));
@@ -206,7 +208,7 @@
       const list = el('div', 'others');
       for (const x of others) {
         const b = el('button'); b.type = 'button';
-        b.append(...x.legs.map(l => badge(l.number)), el('span', '', 'выйти в ' + clock(x.leave)), el('span', '', 'на месте ' + clock(x.arrive)));
+        b.append(...x.legs.map(l => badge(l.number)), el('span', '', 'выйти в ' + clock(x.leave)), el('span', '', span(x) + ' · на месте ' + clock(x.arrive)));
         b.onclick = () => { selected = x; fitted = ''; render(); };
         list.append(b);
       }
@@ -219,7 +221,7 @@
     const head = el('div', 'head top'), title = el('div'), close = el('button', 'close', '✕');
     close.type = 'button'; close.setAttribute('aria-label', 'Выйти из поездки');
     close.onclick = () => { leaveTrip(); compute(); };
-    title.append(el('strong', '', dest.name), el('div', 'muted', 'прибытие в ' + clock(o.arrive) + ' · ' + source(o)));
+    title.append(el('strong', '', dest.name), el('div', 'muted', 'прибытие в ' + clock(o.arrive) + ' · в пути ' + span(o) + ' · ' + source(o)));
     head.append(title, close);
     sheet.append(head, stepCard(o));
     const step = (time, title, note, until, line) => {
@@ -469,6 +471,11 @@
       box.checked = !!prefs[name];
       box.onchange = () => { prefs[name] = box.checked; write(PREFS, prefs); map?.setTilt(prefs.d3 ? 45 : 0); draw(); };
     }
+    $('locate').onclick = () => {
+      if (!position) { alert('Пока нет геолокации. Проверьте, разрешён ли доступ к ней.'); return; }
+      map?.panTo({ lat: position.lat, lng: position.lon });
+      map?.setZoom(16);
+    };
     $('menu-key').onclick = () => { $('menu').hidden = true; setup(); };
   }
 
@@ -495,7 +502,7 @@
     if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.2')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.3')).json(); } catch (e) {}
     startMap(key);
     if (going) render(); else compute();
     locate(); refresh();
