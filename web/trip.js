@@ -37,6 +37,8 @@
   // ---- planning ----
   function compute() {
     if (!net || !dest) return;
+    // A trip long past its arrival ends by itself, also in an app that was never closed.
+    if (going && selected && now() > selected.arrive + 600) { leaveTrip(); selected = null; picked = null; }
     result = Planner.plan(net, origin(), dest, now(), Planner.predictions(tripFeed, now()));
     // While travelling the chosen trip stays, even after the bus has left the first stop.
     const wanted = going ? selected : picked;
@@ -178,12 +180,20 @@
       return card;
     }
     const s = Planner.nextStep(net, o, now(), position), card = el('div', 'next' + (s.kind === 'off' ? ' urgent' : ''));
-    const title = el('strong', '', s.title);
+    // The clock alone cannot tell that the traveller is there.
+    const away = s.kind === 'done' && position && Planner.meters(position, dest) > Math.max(300, dest.radius || 0);
+    const title = el('strong', '', away ? 'Время поездки прошло' : s.title);
     if (['wait', 'walk', 'ride', 'off'].includes(s.kind)) title.append(' ', badge(o.legs[s.leg].number));
     card.append(title);
     if (s.until) card.append(el('div', 'big', s.until - now() < 30 ? 'сейчас' : s.until - now() < 3600 ? 'через ' + minutes(s.until - now()) + ' мин' : 'в ' + clock(s.until)));
     if (s.note) card.append(el('div', 'muted', s.note));
     if (['wait', 'walk', 'leave'].includes(s.kind)) card.append(el('div', 'muted', busNote(o.legs[s.leg])));
+    if (s.kind === 'done') {
+      // Also in the folded panel, which has no cross.
+      const end = el('button', 'go', 'Закончить поездку'); end.type = 'button';
+      end.onclick = () => { leaveTrip(); compute(); };
+      card.append(end);
+    }
     return card;
   }
 
@@ -515,7 +525,7 @@
       map?.setZoom(16);
     };
     // Fetched ahead: the phone allows copying only straight after a tap.
-    fetch('trento-reminder.js?v=v4.7').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
+    fetch('trento-reminder.js?v=v4.8.3').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
     $('menu-script').onclick = () => {
       navigator.clipboard?.writeText(script).then(
         () => alert('Скопировано. Откройте Scriptable, нажмите «+», вставьте и назовите скрипт Trento Reminder.'),
@@ -547,7 +557,7 @@
     if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.7')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.8.3')).json(); } catch (e) {}
     startMap(key);
     if (going) render(); else compute();
     locate(); refresh();
