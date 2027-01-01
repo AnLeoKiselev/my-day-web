@@ -43,6 +43,8 @@ button { border: 0; cursor: pointer; }
 .brief { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .brief .big { font-size: 34px; }
 .brief .mid { flex: 1; min-width: 0; font-size: 14px; line-height: 1.6; }
+.late { color: #ffb257; font-weight: 700; }
+.note { white-space: nowrap; }
 .picks { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
 .picks button { flex: none; display: flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 10px 0 6px; border: 2px solid transparent; border-radius: 12px; background: #0d221c; font-size: 13px; }
 .picks button.on { border-color: #3cf5a0; }

@@ -138,3 +138,13 @@ test('a trip stored without its timetable does not gain the delay again on every
   retime(net, o, p); retime(net, o, p); retime(net, o, p);
   assert.equal(o.legs[0].depart, depart + 360);
 });
+
+test('only the part of the line still ahead is left', () => {
+  const { remaining } = require('../web/planner.js');
+  const line = [{ lat: 46, lng: 11 }, { lat: 46.01, lng: 11 }, { lat: 46.02, lng: 11 }];
+  assert.deepEqual(remaining(line, { lat: 46.015, lng: 11 }, .7), [{ lat: 46.015, lng: 11 }, line[2]]);
+  assert.equal(remaining(line, { lat: 46.015, lng: 11.01 }, .7), null);
+  const back = [line[0], line[2], line[0]];
+  assert.equal(remaining(back, { lat: 46.01, lng: 11 }, .8).length, 2);
+  assert.equal(remaining(back, { lat: 46.01, lng: 11 }, .2).length, 3);
+});

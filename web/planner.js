@@ -233,6 +233,27 @@
     return now < first.depart && walkSec(meters(position, stop(first.from))) > first.depart - now + 90 ? 0 : -1;
   }
 
+  // The part of a line still ahead of a point on it, or null when the point is not near the line.
+  // A route can come back along the same street, so of the near places the one that fits the time passed wins.
+  function remaining(points, where, fraction) {
+    const p = { lat: where.lat, lon: where.lng }, k = Math.cos(p.lat * Math.PI / 180), near = [];
+    let total = 0;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const a = points[i], b = points[i + 1], dx = (b.lng - a.lng) * k, dy = b.lat - a.lat, l = dx * dx + dy * dy;
+      const f = l ? Math.max(0, Math.min(1, ((p.lon - a.lng) * k * dx + (p.lat - a.lat) * dy) / l)) : 0;
+      const q = { lat: a.lat + dy * f, lng: a.lng + (b.lng - a.lng) * f };
+      const length = meters({ lat: a.lat, lon: a.lng }, { lat: b.lat, lon: b.lng });
+      const off = meters(p, { lat: q.lat, lon: q.lng });
+      if (off <= 80) near.push({ i, q, off, at: total + f * length });
+      total += length;
+    }
+    if (!near.length || !total) return null;
+    // Only the places about as close as the closest compete: a neighbouring stretch must not win on time.
+    const closest = Math.min(...near.map(x => x.off));
+    const best = near.filter(x => x.off <= closest + 15).reduce((x, y) => Math.abs(y.at / total - fraction) < Math.abs(x.at / total - fraction) ? y : x);
+    return [best.q, ...points.slice(best.i + 1)];
+  }
+
   // What the traveller should do right now. position may be null.
   function nextStep(net, o, now, position) {
     const name = i => net.stops[i][1], close = (i, m) => !!position && meters(position, { lat: net.stops[i][2], lon: net.stops[i][3] }) < m;
@@ -254,7 +275,7 @@
     return { kind: 'done', title: 'Вы на месте', until: null, note: '' };
   }
 
-  const api = { missed, retime, nextStep, plan, predictions, meters, walkSec, serviceStart };
+  const api = { remaining, missed, retime, nextStep, plan, predictions, meters, walkSec, serviceStart };
   root.Planner = api;
   if (typeof module === 'object') module.exports = api;
 })(typeof window === 'object' ? window : globalThis);

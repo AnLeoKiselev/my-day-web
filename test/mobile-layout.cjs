@@ -13,7 +13,7 @@ const cachedIndex = version => index
  .replace('style.css?v=h7422','style.css?v=h742')
  .replace('h742.js?v=h7421',`h742.js?v=${version?'h7421':'h742'}`)
  .replace('app.js?v=h7422',`app.js?v=${version?'h7421':'h742'}`)
- .replace('версия 4.8.4 · 01.01.2027',`версия ${version?'4.8.1':'4.8'} · 01.01.2027`);
+ .replace('версия 4.8.5 · 01.01.2027',`версия ${version?'4.8.1':'4.8'} · 01.01.2027`);
 const mock = {date:'2026-12-31',mail:[{subject:'Пример письма'}],events:[{time:'19:30',title:'Пример события'}],tasks:[{id:'T1',section:'Личное',title:'Очень длинная тестовая задача для мобильной версии',due:'2026-12-29',status:'В работе',next:'Длинное описание для проверки переноса строки'},{id:'T2',section:'Работа',title:'Рабочая задача',due:'2026-12-30',status:'В работе'},{id:'T3',section:'Поиск',title:'Задача поиска',due:'2026-12-30',status:'В работе'}],review:[],done:[{id:'D1',section:'Личное',title:'Личное выполнено'},{id:'D2',section:'Проекты',title:'Проект выполнен'}],spending:{date:'2026-12-30',day:125.99,month:2600},canArrange:true};
 // Verify painted/interactive geometry, not merely document.scrollWidth (which is clipped by design).
 async function verifySectors(page,w,unknown){

@@ -140,6 +140,7 @@
           if (dest?.id === place.id) setDestination(places[0]); else chips();
         };
         chip.append(cross);
+        chip.scrollIntoView({ inline: 'end', block: 'nearest' });
         const away = event => { if (chip.contains(event.target)) return; cross.remove(); document.removeEventListener('pointerdown', away, true); };
         document.addEventListener('pointerdown', away, true);
       }, 500);
@@ -229,12 +230,20 @@
     return link;
   }
 
+  // How the bus of this leg runs against the timetable, as far as it is known.
+  function delayText(l) {
+    if (l.old) return 'прогноз устарел';
+    if (!l.live || !l.plan) return 'по расписанию';
+    const late = Math.round((l.depart - l.plan[0]) / 60);
+    return late > 0 ? '+' + late + ' мин' : late < 0 ? 'раньше на ' + -late + ' мин' : 'вовремя';
+  }
+
   function renderPlan(sheet) {
     if (!dest) { sheet.append(el('p', 'muted', 'Выберите место сверху или нажмите точку на карте.')); return; }
     const o = selected;
     if (!o) {
       sheet.append(el('strong', '', dest.name));
-      sheet.append(el('p', 'muted', result.walkOnly ? 'Пешком ' + minutes(result.walkOnly.sec) + ' мин. Автобуса быстрее в ближайшие 3 часа нет.' : 'В ближайшие 3 часа подходящих рейсов не нашлось.' + where()));
+      sheet.append(el('p', 'muted', position && Planner.meters(position, dest) < 120 ? 'Вы уже здесь.' : result.walkOnly ? 'Пешком ' + minutes(result.walkOnly.sec) + ' мин. Автобуса быстрее в ближайшие 3 часа нет.' : 'В ближайшие 3 часа подходящих рейсов не нашлось.' + where()));
       return;
     }
     const wait = o.leave - now(), row = el('div', 'brief'), left = el('div'), mid = el('div', 'mid');
@@ -242,6 +251,9 @@
     const lines = el('div');
     o.legs.forEach((l, i) => { if (i) lines.append(' › '); lines.append(badge(l.number)); });
     lines.append(' в ' + clock(o.legs[0].depart));
+    const note = delayText(o.legs[0]);
+    lines.append(' ');
+    lines.append(el('span', note.startsWith('+') ? 'note late' : 'note muted', '· ' + note));
     mid.append(lines, el('div', 'muted', 'будете в ' + clock(o.arrive)));
     row.append(left, mid);
     const ring = bell(o);
@@ -253,6 +265,8 @@
         const b = el('button', x.key === o.key ? 'on' : ''); b.type = 'button';
         b.setAttribute('aria-pressed', x.key === o.key);
         b.append(...x.legs.map(l => badge(l.number)), el('span', '', clock(x.legs[0].depart)));
+        const late = delayText(x.legs[0]);
+        if (late.startsWith('+')) b.append(el('span', 'late', late.replace(' мин', '')));
         b.setAttribute('aria-label', 'Автобус ' + x.legs[0].number + ' на остановке в ' + clock(x.legs[0].depart));
         b.onclick = () => { selected = picked = x; fitted = ''; render(); };
         list.append(b);
@@ -302,7 +316,8 @@
   }
 
   function render() {
-    const sheet = $('sheet'), scroll = sheet.scrollTop;
+    const sheet = $('sheet'), scroll = sheet.scrollTop, across = sheet.dataset.dest === dest?.id ? sheet.querySelector('.picks')?.scrollLeft || 0 : 0;
+    sheet.dataset.dest = dest?.id || '';
     const grab = el('button', 'grab'); grab.type = 'button';
     const opens = mini || (!going && !more);
     grab.setAttribute('aria-label', opens ? 'Развернуть панель' : 'Свернуть панель');
@@ -312,6 +327,8 @@
     $('app').classList.toggle('mini', mini && !!selected);
     if (mini && selected) sheet.append(stepCard(selected)); else if (going && selected) renderTrip(sheet); else renderPlan(sheet);
     sheet.scrollTop = scroll;
+    const picks = sheet.querySelector('.picks');
+    if (picks) picks.scrollLeft = across;
     draw();
   }
 
@@ -376,6 +393,7 @@
     points.forEach(p => bounds.extend(p));
   }
 
+  const driven = new Map();
   function draw() {
     if (!map) return;
     for (const x of drawn) x.setMap(null);
@@ -398,7 +416,18 @@
         pin(at(l.to), 'stop', stopName(l.to));
         if (i) walk(at(o.legs[i - 1].to), at(l.from), bounds);
         const ride = path(l, l.stops);
-        if (prefs.ride) { line(ride, { strokeColor: '#fff', strokeWeight: 9 }); line(ride, { strokeColor: color(l.number), strokeWeight: 5 }); }
+        // What the bus has already driven is not drawn: the rider's own place tells it best, then the bus.
+        let ahead = ride;
+        if (now() > l.depart) {
+          const fraction = Math.min(1, (now() - l.depart) / Math.max(60, l.arrive - l.depart)), seen = vehicle(l.feedId || l.tripId);
+          const key = l.tripId + ':' + l.from + ':' + l.to;
+          const found = (going && position && Planner.remaining(ride, me, fraction)) ||
+            (seen && Planner.remaining(ride, { lat: Number(seen.position.latitude), lng: Number(seen.position.longitude) }, fraction));
+          // With nothing to go by, what was cut stays cut; a ride that is over has no line at all.
+          if (found) driven.set(key, found);
+          ahead = found || (now() > l.arrive ? [] : driven.get(key) || ride);
+        }
+        if (prefs.ride) { line(ahead, { strokeColor: '#fff', strokeWeight: 9 }); line(ahead, { strokeColor: color(l.number), strokeWeight: 5 }); }
         ride.forEach(p => bounds.extend(p));
         // Only the buses of this trip are shown: no strangers of the same line.
         const bus = vehicle(l.feedId || l.tripId);
@@ -414,7 +443,8 @@
       });
       walk(at(o.legs.at(-1).to), end, bounds);
     }
-    const signature = dest.id + (o?.key || '') + going + mini + more + gps;
+    // Not the departure time: a new delay must not throw away the zoom the owner has chosen.
+    const signature = dest.id + (o ? o.legs.map(l => l.tripId + ':' + l.from + ':' + l.to).join() : '') + going + mini + more + gps;
     if (signature !== fitted) {
       fitted = signature;
       map.fitBounds(bounds, { top: going ? 30 : 70, bottom: 40, left: 40, right: 40 });
@@ -546,7 +576,7 @@
       map?.setZoom(16);
     };
     // Fetched ahead: the phone allows copying only straight after a tap.
-    fetch('trento-reminder.js?v=v4.8.4').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
+    fetch('trento-reminder.js?v=v4.8.5').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
     $('menu-script').onclick = () => {
       navigator.clipboard?.writeText(script).then(
         () => alert('Скопировано. Откройте Scriptable, нажмите «+», вставьте и назовите скрипт Trento Reminder.'),
@@ -578,12 +608,12 @@
     if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.8.4')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.8.5')).json(); } catch (e) {}
     startMap(key);
     if (going) render(); else compute();
     locate(); refresh();
     setInterval(refresh, 15000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (going) stayAwake(); refresh(); });
   }
   start();
 })();
