@@ -19,6 +19,48 @@ jobs:
           CHROME_BIN: /usr/bin/google-chrome
           SCREENSHOT_PATH: /tmp/myday-mobile.png
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: mobile-layout
-          path: /tmp/myday-mobile.png
+          path: /tmp/myday-mobile*.png
+  safari-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: npx playwright install --with-deps webkit
+      - run: node test/mobile-layout.cjs
+        env:
+          MOBILE_ENGINE: webkit
+          SCREENSHOT_PATH: /tmp/myday-mobile-safari.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-safari-layout
+          path: /tmp/myday-mobile*.png
+  enlarged-text:
+    # Separate evidence, not silently counted as a pass if original geometry cannot fit.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: ['1.25', '1.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: node test/mobile-layout.cjs
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+          MOBILE_TEXT_SCALE: ${{ matrix.scale }}
+          SCREENSHOT_PATH: /tmp/myday-mobile-scaled.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-text-${{ matrix.scale }}
+          path: /tmp/myday-mobile*.png
