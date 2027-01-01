@@ -15,7 +15,7 @@
   const custom = read(PLACES, []).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
 
   let net, map, libs, position = null, gps = 'wait', dest = null, result = { options: [], walkOnly: null }, selected = null, going = false;
-  let picked = null, script = '', startedAt = null, mini = false, tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
+  let more = false, picked = null, script = '', startedAt = null, mini = false, tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
 
   const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
   const now = () => Date.now() / 1000;
@@ -81,7 +81,7 @@
 
   function setDestination(place) {
     leaveTrip(); dest = place; selected = null; picked = null;
-    $('q').value = ''; $('results').hidden = true;
+    more = false; searching(false);
     chips(); compute();
   }
 
@@ -207,29 +207,35 @@
       sheet.append(el('p', 'muted', result.walkOnly ? 'Пешком ' + minutes(result.walkOnly.sec) + ' мин. Автобуса быстрее в ближайшие 3 часа нет.' : 'В ближайшие 3 часа подходящих рейсов не нашлось.' + where()));
       return;
     }
-    const head = el('div', 'head'), left = el('div'), right = el('div', 'right muted', dest.name + ' · будете в');
-    left.append(el('div', 'muted', o.leave - now() < 3600 ? 'Выходите через' : 'Выходите в'), el('div', 'big', leaveText(o)));
-    right.append(el('b', '', clock(o.arrive)), el('span', '', 'в пути ' + span(o)));
-    head.append(left, right);
-    sheet.append(head, chain(o), el('div', 'muted', 'от ' + stopName(o.legs[0].from) + (o.legs.length > 1 ? ' · пересадка: ' + stopName(o.legs[1].from) : '') + ' · ' + source(o) + where()));
-    if (result.walkOnly && result.walkOnly.sec < 1500) sheet.append(el('div', 'muted', 'Или целиком пешком: ' + minutes(result.walkOnly.sec) + ' мин'));
-    const go = el('button', 'go', 'Поехали'); go.type = 'button';
-    go.onclick = () => { going = true; startedAt = position; fitted = ''; stayAwake(); keep(); render(); };
-    const actions = el('div', 'actions'), ring = bell(o);
-    actions.append(go);
-    if (ring) actions.append(ring);
-    sheet.append(actions);
-    const others = result.options.filter(x => x.key !== o.key);
-    if (others.length) {
-      const list = el('div', 'others');
-      for (const x of others) {
-        const b = el('button'); b.type = 'button';
-        b.append(...x.legs.map(l => badge(l.number)), el('span', '', 'выйти в ' + clock(x.leave)), el('span', '', span(x) + ' · на месте ' + clock(x.arrive)));
+    const wait = o.leave - now(), row = el('div', 'brief'), left = el('div'), mid = el('div', 'mid');
+    left.append(el('div', 'big', leaveText(o)), el('div', 'muted', wait < 30 ? 'выходите' : wait < 3600 ? 'до выхода' : 'время выхода'));
+    const lines = el('div');
+    o.legs.forEach((l, i) => { if (i) lines.append(' › '); lines.append(badge(l.number)); });
+    lines.append(' в ' + clock(o.legs[0].depart));
+    mid.append(lines, el('div', 'muted', 'будете в ' + clock(o.arrive)));
+    row.append(left, mid);
+    const ring = bell(o);
+    if (ring) row.append(ring);
+    sheet.append(row);
+    if (result.options.length > 1) {
+      const list = el('div', 'picks');
+      for (const x of result.options) {
+        const b = el('button', x.key === o.key ? 'on' : ''); b.type = 'button';
+        b.setAttribute('aria-pressed', x.key === o.key);
+        b.append(...x.legs.map(l => badge(l.number)), el('span', '', clock(x.arrive)));
         b.onclick = () => { selected = picked = x; fitted = ''; render(); };
         list.append(b);
       }
       sheet.append(list);
     }
+    const go = el('button', 'go', 'Поехали'); go.type = 'button';
+    go.onclick = () => { going = true; more = false; startedAt = position; fitted = ''; stayAwake(); keep(); render(); };
+    sheet.append(go);
+    // Everything else waits behind a swipe up.
+    if (!more) return;
+    sheet.append(el('div', 'muted', dest.name + ' · в пути ' + span(o)), chain(o),
+      el('div', 'muted', 'от ' + stopName(o.legs[0].from) + (o.legs.length > 1 ? ' · пересадка: ' + stopName(o.legs[1].from) : '') + ' · ' + source(o) + where()));
+    if (result.walkOnly && result.walkOnly.sec < 1500) sheet.append(el('div', 'muted', 'Или целиком пешком: ' + minutes(result.walkOnly.sec) + ' мин'));
   }
 
   function renderTrip(sheet) {
@@ -267,8 +273,9 @@
   function render() {
     const sheet = $('sheet'), scroll = sheet.scrollTop;
     const grab = el('button', 'grab'); grab.type = 'button';
-    grab.setAttribute('aria-label', mini ? 'Развернуть панель' : 'Свернуть панель');
-    grab.onclick = () => fold(!mini);
+    const opens = mini || (!going && !more);
+    grab.setAttribute('aria-label', opens ? 'Развернуть панель' : 'Свернуть панель');
+    grab.onclick = () => fold(opens ? 1 : -1);
     sheet.replaceChildren(grab);
     $('app').classList.toggle('trip', going && !!selected);
     $('app').classList.toggle('mini', mini && !!selected);
@@ -277,23 +284,27 @@
     draw();
   }
 
-  function fold(down) {
+  // step -1 folds the panel by one level, +1 opens it: next step ‹ short card › details.
+  function fold(step) {
     if (!selected) return;
-    mini = down; fitted = '';
+    if (step < 0) { if (more) more = false; else mini = true; }
+    else if (mini) mini = false; else if (!going) more = true;
+    fitted = '';
     if (going) keep();
     $('sheet').scrollTop = 0;
     render();
   }
-  // Swipe down (from the top of the panel) folds it to the next step, swipe up opens it.
   function swipes() {
     let start = null;
     const sheet = $('sheet');
-    sheet.addEventListener('touchstart', e => { start = { y: e.touches[0].clientY, top: sheet.scrollTop }; }, { passive: true });
+    sheet.addEventListener('touchstart', e => { start = { x: e.touches[0].clientX, y: e.touches[0].clientY, top: sheet.scrollTop }; }, { passive: true });
     sheet.addEventListener('touchend', e => {
       if (!start) return;
-      const dy = e.changedTouches[0].clientY - start.y;
-      if (!mini && dy > 60 && start.top <= 0) fold(true);
-      else if (mini && dy < -40) fold(false);
+      const dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
+      if (Math.abs(dy) > Math.abs(dx)) {
+        if (dy > 60 && start.top <= 0) fold(-1);
+        else if (dy < -40 && (mini || (!going && !more))) fold(1);
+      }
       start = null;
     }, { passive: true });
   }
@@ -372,10 +383,10 @@
       });
       walk(at(o.legs.at(-1).to), end, bounds);
     }
-    const signature = dest.id + (o?.key || '') + going + mini + gps;
+    const signature = dest.id + (o?.key || '') + going + mini + more + gps;
     if (signature !== fitted) {
       fitted = signature;
-      map.fitBounds(bounds, { top: going ? 30 : 120, bottom: 40, left: 40, right: 40 });
+      map.fitBounds(bounds, { top: going ? 30 : 70, bottom: 40, left: 40, right: 40 });
     }
   }
 
@@ -387,7 +398,7 @@
       // Any tap on the map is a destination; Google's own places come with their name.
       map.addListener('click', async event => {
         event.stop?.();
-        $('results').hidden = true; $('menu').hidden = true;
+        searching(false); $('menu').hidden = true;
         if (going) return;
         const id = 'tap' + Date.now();
         setDestination({ id, name: 'Точка на карте', lat: event.latLng.lat(), lon: event.latLng.lng() });
@@ -482,7 +493,15 @@
     }, () => { if (!position) { gps = 'no'; compute(); } }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 });
   }
 
+  function searching(open) {
+    $('q').hidden = !open; $('chips').hidden = open; $('results').hidden = true;
+    $('find').textContent = open ? '✕' : '🔍';
+    $('find').setAttribute('aria-label', open ? 'Закрыть поиск' : 'Куда едем? Поиск');
+    if (open) $('q').focus(); else $('q').value = '';
+  }
+
   function settings() {
+    $('find').onclick = () => { $('menu').hidden = true; searching($('q').hidden); };
     $('settings').onclick = () => { $('menu').hidden = !$('menu').hidden; $('results').hidden = true; };
     for (const name of ['d3', 'approach', 'ride']) {
       const box = $('pref-' + name);
@@ -495,7 +514,7 @@
       map?.setZoom(16);
     };
     // Fetched ahead: the phone allows copying only straight after a tap.
-    fetch('trento-reminder.js?v=v4.4').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
+    fetch('trento-reminder.js?v=v4.5').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
     $('menu-script').onclick = () => {
       navigator.clipboard?.writeText(script).then(
         () => alert('Скопировано. Откройте Scriptable, нажмите «+», вставьте и назовите скрипт Trento Reminder.'),
@@ -527,7 +546,7 @@
     if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.4')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.5')).json(); } catch (e) {}
     startMap(key);
     if (going) render(); else compute();
     locate(); refresh();
