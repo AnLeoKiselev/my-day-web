@@ -849,7 +849,7 @@ function render(){
   const ride=chosen?rideLine(chosen):null;
   const fitSet=pts=>ride&&!(globalThis.busPrefs&&!globalThis.busPrefs.ride)?pts.concat(ride):pts;
   if(chosen)lastPopup=vehicleFor(chosen,vehicles)?.id||null;
-  const visible=allVehicles.filter(v=>!v.hide||(chosen&&v.number===chosen.number));
+  const visible=vehicles;
   const matched=lastPopup?vehicles.find(v=>v.id===lastPopup):null;
   let approachDrawn=false;
   const seen=new Set();
@@ -892,7 +892,7 @@ function render(){
   renderList(deps,vehicles);
   const ts=Number(positions?.header?.timestamp||0);
   $("fresh").textContent=!positions&&!err?"Загрузка автобусов…":(err||!fresh(ts)?"⚠ ":"● ")+clock(ts,true)+(visible.length?" · "+visible.length+" 🚌":" · нет координат");
-  const legend=$("routeLegend");if(legend){legend.hidden=!debugVisible||!chosen;legend.textContent=chosen?(matched?(approachDrawn?"№"+chosen.number+" · толстая: подъезд":"№"+chosen.number+" · путь подъезда неизвестен"):"№"+chosen.number+" · нет позиции рейса"+(plannedDrawn?" · пунктир: подъезд по расписанию":""))+(ride?" · тонкая: поездка":""):"";}
+  const legend=$("routeLegend");if(legend){legend.hidden=!debugVisible||!chosen;legend.textContent=chosen?(matched?(approachDrawn?"№"+chosen.number+" · толстая: подъезд":"№"+chosen.number+" · путь подъезда неизвестен"):"№"+chosen.number+" · нет позиции рейса"+(plannedDrawn?" · пунктир: подъезд по расписанию":""))+(ride&&!(globalThis.busPrefs&&!globalThis.busPrefs.ride)?" · тонкая: поездка":""):"";}
   $("fresh").title="Нажми для диагностики · "+(err||"BusOne: позиции расчётные, не GPS");
   if(debugVisible&&!lastPopup&&!selectedDeparture){const panel=$("details");panel.replaceChildren(el("div","popup","BusOne · расчётные позиции, не GPS · "+visible.length+" машин"));panel.hidden=false;}
   const today=romeParts(now()*1000),todayKey=dayStr(today.year,today.month,today.day);

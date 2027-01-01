@@ -33,9 +33,12 @@ sub('const list=upList(),allVehicles=buses(list,true),vehicles=allVehicles.filte
     'const list=upList(),{deps,allVehicles}=collect(list),vehicles=allVehicles.filter(v=>!v.hide);')
 sub('const ride=chosen?rideLine(chosen):null;',
     'use(chosen?chosen.from:deps[0]?.from||goal);\n  if(stopMarker){stopMarker.position={lat:s.lat,lng:s.lon};stopMarker.title=s.name}\n  const ride=chosen?rideLine(chosen):null;')
-# Buses of every line stay on the map, each with its number in the line colour.
+# Buses of every line stay on the map, each with its number in the line colour. Buses that cannot
+# come to the stop any more (other trip, already passed) are not drawn.
 sub('const visible=chosen?allVehicles.filter(v=>v.number===chosen.number):allVehicles;',
-    'const visible=allVehicles.filter(v=>!v.hide||(chosen&&v.number===chosen.number));')
+    'const visible=vehicles;')
+# The map key names the onward line only while it is drawn.
+sub('(ride?" · тонкая: поездка":"")', '(ride&&!(globalThis.busPrefs&&!globalThis.busPrefs.ride)?" · тонкая: поездка":"")')
 sub('m.content.style.background=color(v.number);', 'm.content.textContent=v.number;m.content.style.color=textColor(v.number)||"#fff";m.content.style.background=color(v.number);')
 sub('source.hidden=!(ride&&rideWhy.includes("OpenStreetMap"));', 'source.hidden=!lines.length;')
 sub('≈ · © OpenStreetMap</a>', 'Линии: © OpenStreetMap</a>')
