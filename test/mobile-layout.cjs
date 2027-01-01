@@ -35,8 +35,13 @@ for(const w of [320,375,390,430]) {
     minTap:Math.min(...tabs.map(b=>p(b).height))};
  });
  assert.equal(dimensions.scrollWidth,dimensions.viewport);assert.equal(dimensions.clipped.length,0);assert(dimensions.mailAboveAdd);assert(dimensions.minTap>=44);
+ const labels=await page.locator('#areas button span').allTextContents();assert.deepEqual(labels,['Личное','Работа и поиск','Проекты','AI Radar']);
+ assert(await page.locator('#decision-status').textContent()==='Количество неизвестно');
+ assert(await page.locator('#mail-approval').boundingBox().then(async b=>b.y<(await page.locator('#ring').boundingBox()).y));
+ await page.locator('[data-area="AI Radar"]').click();assert(await page.locator('#radar-panel').isVisible());assert(!(await page.locator('#task-content').isVisible()));
+ await page.locator('#all-areas').click();assert(await page.locator('#task-content').isVisible());
  if(w===390) await page.screenshot({path:process.env.SCREENSHOT_PATH || '/tmp/myday-mobile.png',fullPage:false});
- await page.locator('#mail-approval button').click();await page.locator('#view-approval').waitFor();assert(await page.locator('#view-approval button').isDisabled());
+ await page.locator('#mail-approval button').click();await page.locator('#view-approval').waitFor();assert(await page.locator('#view-approval button').isDisabled());assert(await page.getByRole('link',{name:'Открыть тест'}).isVisible());
  await page.locator('#views [data-view=today]').click();await page.locator('#view-today').waitFor();
  await page.locator('#add-toggle').click();await page.locator('#add-panel').waitFor();await page.locator('#add-cancel').click();
  await page.locator('#views [data-view=calls]').click();await page.locator('#view-calls').waitFor();await page.locator('#views [data-view=today]').click();

@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const WORK = new Set(['работа', 'поиск', 'проекты']);
+  const WORK = new Set(['работа', 'поиск', 'проекты', 'работа и поиск']);
   const normalize = value => String(value || '').trim().toLowerCase();
   function taskTab(task) {
     return WORK.has(normalize(task.section)) ? 'work' : 'personal';
@@ -56,18 +56,23 @@
   }
   // Ring: for every section, closed today against closed today plus what is still urgent.
   const AREAS = ['Личное', 'Работа', 'Поиск', 'Проекты'];
-  const area = task => AREAS.find(name => normalize(name) === normalize(task.section)) || 'Личное';
+  const legacyArea = task => normalize(task.section) === 'работа и поиск' ? 'Работа' : AREAS.find(name => normalize(name) === normalize(task.section)) || 'Личное';
+  const area = task => ['Работа', 'Поиск'].includes(legacyArea(task)) ? 'Работа и поиск' : legacyArea(task);
   // An empty name means no section filter.
-  const inArea = (list, name) => (name ? list.filter(task => area(task) === name) : list);
+  const inArea = (list, name) => (name ? list.filter(task => name === 'Работа и поиск' ? area(task) === name : legacyArea(task) === name) : list);
   function progress(data) {
     const urgent = [...data.tasks, ...data.review].filter(task => urgency(task, data.date));
-    const count = (list, name) => list.filter(task => area(task) === name).length;
+    const count = (list, name) => list.filter(task => legacyArea(task) === name).length;
     const share = (closed, total) => ({ closed, total, percent: total ? Math.round(closed / total * 100) : 100 });
     const areas = AREAS.map(name => {
       const closed = count(data.done, name);
       return { name, ...share(closed, closed + count(urgent, name)) };
     });
     return { areas, ...share(data.done.length, data.done.length + urgent.length) };
+  }
+  function displayProgress(data) {
+    const p=progress(data), work=p.areas[1], search=p.areas[2], total=work.total+search.total,closed=work.closed+search.closed;
+    return {...p,areas:[p.areas[0],{name:'Работа и поиск',closed,total,percent:total?Math.round(closed/total*100):100},p.areas[3]]};
   }
   function daysLeft(due, today) {
     return due ? Math.round((Date.parse(due) - Date.parse(today)) / 86400000) : NaN;
@@ -90,7 +95,7 @@
       : 'Через ' + Math.floor(e.wait / 60) + ' ч ' + (e.wait % 60) + ' мин';
     return { when, time: e.time, title: e.title };
   }
-  const api = { taskTab, eventTab, forTab, urgency, splitUrgent, arrangement, progress, dueText, nextEvent, inArea };
+  const api = { taskTab, eventTab, forTab, urgency, splitUrgent, arrangement, progress, displayProgress, dueText, nextEvent, inArea, area };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MyDaySections = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

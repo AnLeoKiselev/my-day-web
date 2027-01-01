@@ -9,14 +9,14 @@
 <meta name="theme-color" content="#07100f">
 <link rel="manifest" href="manifest.webmanifest?v=v3.3">
 <link rel="apple-touch-icon" href="icon-192.png?v=v3.3">
-<link rel="stylesheet" href="style.css?v=v4.7">
+<link rel="stylesheet" href="style.css?v=h742">
 <title>Мой день</title>
 </head>
 <body>
 <h1 id="welcome">Мой день</h1>
 <main id="dashboard" hidden>
 <header>
-<div><small id="version">версия 4.7 · 01.01.2027</small><p id="state">Загрузка…</p>
+<div><small id="version">версия 4.8 · 01.01.2027</small><p id="state">Загрузка…</p>
 <h1 id="title">Мой день</h1></div>
 <div id="weather"></div>
 <button id="refresh" type="button" aria-label="Обновить экран" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.4M20 5v6h-6"/></svg></button>
@@ -27,7 +27,11 @@
 <button type="button" data-view="bus" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a1 1 0 0 1 1 1v12H5V5a1 1 0 0 1 1-1ZM5 11h14M8 17v3M16 17v3M8 14h.5M15.5 14h.5"/></svg><span>Автобусы</span></button>
 <button type="button" data-view="calls" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 6a2 2 0 0 1 2-2Z"/></svg><span>Звонки</span></button>
 </div>
-<div id="view-today">
+<div id="view-today"> 
+<aside id="decision-banner" class="h742-banner" aria-label="Моё решение"><div><strong>Моё решение</strong><small id="decision-status">Не проверено</small></div><button id="decision-toggle" type="button" aria-expanded="false">Открыть</button></aside>
+<div id="decision-list" class="card" hidden></div>
+<aside id="mail-approval" class="h742-banner" aria-label="Почта"><div><strong>Почта</strong><small id="approval-status">Не проверено</small></div><button type="button" data-view="approval" aria-label="Открыть подтверждение почты">Открыть</button></aside>
+
 <div class="hero">
 <svg class="scene" viewBox="0 0 400 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <defs>
@@ -49,10 +53,9 @@
 </svg>
 <div id="ring" hidden><svg id="arcs" viewBox="-20 -20 160 160" aria-hidden="true"></svg><div><b id="ring-value"></b><small id="ring-note"></small></div><div id="areas"></div></div>
 </div>
-<aside id="mail-approval" hidden aria-label="Подтверждение почты">
-  <div><strong>Письмо ждёт решения</strong><small id="approval-status"></small></div>
-  <button type="button" data-view="approval" aria-label="Открыть подтверждение почты">Открыть</button>
-</aside>
+<button id="all-areas" type="button" aria-pressed="false">Все дела</button>
+<section id="radar-panel" class="card" hidden aria-label="AI Radar"><h2>AI Radar</h2><p>Количество новых сигналов: неизвестно. Встроенное чтение пока не подключено.</p><p>Откройте проверенный приватный источник под своим Google-аккаунтом.</p><a id="radar-link" class="action" target="_blank" rel="noopener noreferrer">Открыть AI Radar</a></section>
+<div id="task-content">
 <button id="add-toggle" type="button" aria-label="Добавить задачу" aria-expanded="false" aria-controls="add-panel"><span>Что нужно сделать?</span><b>Добавить</b></button>
 <form id="add-panel" hidden>
   <label for="add-title">Новая задача</label>
@@ -72,6 +75,7 @@
 <h2>Дальше</h2><ul id="tasks" class="card"></ul>
 <h2>Требуют сверки</h2><ul id="review" class="card"></ul>
 </div>
+</div>
 <div id="view-stats" hidden>
 <div id="periods" role="group" aria-label="Период">
 <button type="button" data-period="day" aria-pressed="true">Сегодня</button>
@@ -88,10 +92,11 @@
 <section id="session"><button id="login" disabled>Войти через Google</button><button id="logout" hidden>Выйти</button><p id="session-message" role="status">Проверяем настройки…</p></section>
 <script src="config.js"></script>
 <script src="api.js?v=v3.2"></script>
-<script src="sections.js?v=v3.2"></script>
+<script src="sections.js?v=h742"></script>
+<script src="h742.js?v=h742"></script>
 <script src="report.js?v=v3.2"></script>
 <script src="portal.js?v=v3.2"></script>
-<script src="app.js?v=v4.7"></script>
+<script src="app.js?v=h742"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>

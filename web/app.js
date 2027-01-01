@@ -15,8 +15,9 @@
   }
   function doneButton(t) {
     const button = el('button', 'Сделано');
+    button.disabled=!!latest?.h742Collisions?.length;
     button.onclick = () => {
-      if (busy || !session.active()) return;
+      if (busy || !session.active() || latest?.h742Collisions?.length) return;
       button.disabled = true;
       mutate("markDone", t.id).then(render).catch(e => { button.disabled = false; fail(e); });
     };
@@ -136,6 +137,7 @@
   }
   function row(t, today) {
     const li = el('li'); li.className = 'row';
+    li.dataset.cardId=t.id;
     const text = el('div'); text.className = 'task-text';
     if (today) {
       li.classList.add('urgent-card');
@@ -143,6 +145,7 @@
       if (t.status === 'Требует сверки') text.append(el('small', 'Требует сверки'));
     }
     text.append(el('div', t.title), details(t));
+    if(MyDayH742.decisions({tasks:[t]}).items.length)text.append(el('small','Моё решение'));
     li.append(checkButton(t), text);
     if (canArrange) {
       text.append(chatLink(t));
@@ -164,7 +167,7 @@
     return Number(h) * 60 + Number(m);
   }
   const euro = value => value.toLocaleString('ru-RU', { style: 'currency', currency: 'EUR' });
-  const AREA_ICONS = { 'Личное': 'M4 11 12 4l8 7M6 10v10h12V10', 'Проекты': 'M3 6h7l2 3h9v10H3Z', 'Работа': 'M4 8h16v11H4ZM9 8V5h6v3', 'Поиск': 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5' };
+  const AREA_ICONS = { 'Личное': 'M4 11 12 4l8 7M6 10v10h12V10', 'Проекты': 'M3 6h7l2 3h9v10H3Z', 'Работа и поиск': 'M4 8h16v11H4ZM9 8V5h6v3', 'AI Radar': 'M12 2v20M2 12h20M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z' };
   function vector(tag, attributes) {
     const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attributes)) n.setAttribute(k, v);
@@ -174,27 +177,31 @@
   function ring(data) {
     const box = document.getElementById('ring');
     // An older server sends no list of closed tasks: show nothing rather than a wrong number.
-    box.hidden = !Array.isArray(data.done);
+    box.hidden = false;
     if (box.hidden) return;
-    const p = MyDaySections.progress(data);
+    const known = Array.isArray(data.done) && !data.h742Collisions?.length;
+    const p = MyDaySections.displayProgress({...data, done: Array.isArray(data.done)?data.done:[]});
+    const sectors=[...p.areas,{name:'AI Radar',total:null,closed:null,percent:null}];
     const SPAN = 72;
     const arc = (i, length, className) => vector('circle', { cx: 60, cy: 60, r: 50, pathLength: 360, class: className,
       'stroke-dasharray': length + ' 360', transform: 'rotate(' + (i * 90 - 90 - SPAN / 2) + ' 60 60)' });
-    document.getElementById('arcs').replaceChildren(...p.areas.flatMap((area, i) => [arc(i, SPAN, 'track'),
-      ...(area.closed ? [arc(i, SPAN * area.closed / area.total, 'arc')] : [])]));
+    document.getElementById('arcs').replaceChildren(...sectors.flatMap((area, i) => [arc(i, SPAN, 'track'),
+      ...(known && area.closed ? [arc(i, SPAN * area.closed / area.total, 'arc')] : [])]));
     const value = document.getElementById('ring-value');
-    value.textContent = p.total ? p.percent : '✓';
-    if (p.total) value.append(el('i', '%'));
-    document.getElementById('ring-note').textContent = !p.total ? 'срочного нет' : p.closed === p.total ? 'всё сделано' : p.closed + ' из ' + p.total;
-    document.getElementById('areas').replaceChildren(...p.areas.map(area => {
+    value.textContent = !known ? '—' : p.total ? p.percent : '✓';
+    if (known && p.total) value.append(el('i', '%'));
+    document.getElementById('ring-note').textContent = !known ? 'Данные не проверены' : 'Сегодня: '+p.closed+' из '+p.total+' срочных/закрытых';
+    document.getElementById('ring-note').append(el('small','Открыто: '+(data.h742Collisions?.length?'—':data.tasks.length+data.review.length)));
+    document.getElementById('areas').replaceChildren(...sectors.map(area => {
       const chip = el('button'), icon = vector('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
       chip.type = 'button';
       chip.className = area.total ? 'area' : 'area idle';
       icon.append(vector('path', { d: AREA_ICONS[area.name] }));
       chip.append(icon);
-      if (area.total) chip.append(el('b', area.percent + '%'));
+      if (area.name === 'AI Radar' || !known) chip.append(el('b', '—'));
+      else if (area.total) chip.append(el('b', area.percent + '%'));
       chip.append(el('span', area.name));
-      chip.setAttribute('aria-label', area.name + ': ' + (area.total ? 'сделано ' + area.closed + ' из ' + area.total : 'срочного нет') + '. Показать только этот раздел');
+      chip.setAttribute('aria-label', area.name + ': ' + (area.name === 'AI Radar' || !known ? 'неизвестно' : area.total ? 'сделано ' + area.closed + ' из ' + area.total : 'срочного нет') + '. Показать только этот раздел');
       chip.setAttribute('aria-pressed', String(areaFilter === area.name));
       chip.dataset.area = area.name;
       // A second tap shows the whole tab again.
@@ -204,7 +211,7 @@
   }
   let weekData = null;
   function panel() {
-    if (latest) MyDayPortal.renderPanel(document.getElementById('week'), areaFilter ? MyDaySections.taskTab({ section: areaFilter }) : 'all', latest, weekData);
+    if (latest && areaFilter !== 'AI Radar') MyDayPortal.renderPanel(document.getElementById('week'), areaFilter ? MyDaySections.taskTab({ section: areaFilter }) : 'all', latest, weekData);
   }
   function doneList(data) {
     const items = MyDaySections.inArea(Array.isArray(data.done) ? data.done : [], areaFilter);
@@ -273,10 +280,33 @@
   }
   // Shown only while the server reports letters waiting for a decision.
   function showMail(list) {
-    const letters = Array.isArray(list) ? list.filter(x => x && x.subject) : [];
-    document.getElementById('mail-approval').hidden = !letters.length;
-    document.getElementById('approval-status').textContent = letters.length
-      ? letters[0].subject + (letters.length > 1 ? ' · ещё ' + (letters.length - 1) : '') : '';
+    // The existing endpoint supplies unverified subjects, not stable approval request IDs.
+    // Do not display unverified subjects or enable a production approval operation.
+    document.getElementById('mail-approval').hidden = false;
+    document.getElementById('approval-status').textContent = 'Количество неизвестно · очередь не проверена';
+  }
+  const decisionToggle=document.getElementById('decision-toggle'), decisionList=document.getElementById('decision-list');
+  decisionToggle.onclick=()=>{
+    if(!session.active())return;
+    decisionList.hidden=!decisionList.hidden;
+    decisionToggle.setAttribute('aria-expanded',String(!decisionList.hidden));
+  };
+  function showDecisions(data){
+    const d=MyDayH742.decisions(data);
+    document.getElementById('decision-status').textContent=d.count===null||data.h742Collisions?.length?'Количество неизвестно':String(d.count)+' ждут решения';
+    decisionList.replaceChildren();
+    if(!d.known)decisionList.append(el('p','Полный список запросов не подтверждён.'));
+    if(d.known&&!d.items.length)decisionList.append(el('p','Нет подтверждённых запросов.'));
+    for(const req of d.items){
+      const row=el('div');row.className='decision-item';
+      row.append(el('strong',req.prompt),el('small',req.requestId));
+      const b=el('button','К задаче');b.type='button';
+      b.onclick=()=>{selectArea(MyDaySections.area({section:req.section}));decisionList.hidden=true;decisionToggle.setAttribute('aria-expanded','false');
+        const task=[...document.querySelectorAll('[data-card-id]')].find(n=>n.dataset.cardId===req.taskId);
+        if(task)task.scrollIntoView({block:'center'});
+      };
+      row.append(b);decisionList.append(row);
+    }
   }
   function renderStats() {
     document.querySelectorAll('[data-period]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.period === period)));
@@ -298,36 +328,53 @@
   }
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
   document.querySelectorAll('[data-period]').forEach(b => b.onclick = () => { period = b.dataset.period; renderStats(); });
+  document.getElementById('all-areas').onclick=()=>selectArea('');
   function selectArea(name) {
     areaFilter = name;
+    document.getElementById('all-areas').setAttribute('aria-pressed',String(!name));
     mark();
     if (latest) render(latest);
   }
   mark();
   MyDayPortal.renderServices({ calls: document.getElementById('view-calls'), approval: document.getElementById('view-approval') }, window.MY_DAY_CONFIG?.services);
+  const mailTest=el('section');mailTest.className='service';
+  mailTest.append(el('h2','Тест согласования почты'),el('p','Проверочный режим H64, не реальная очередь и не отправка писем.'));
+  const mailLink=el('a','Открыть тест');mailLink.className='action';mailLink.target='_blank';mailLink.rel='noopener noreferrer';mailTest.append(mailLink);
+  document.getElementById('view-approval').append(mailTest);
   function render(data) {
-    showMail(data.mail);
     if (!session.active()) return;
+    const projected=MyDayH742.unique(data);
+    projected.collisions=[...new Set([...(data.h742Collisions||[]),...projected.collisions])];
+    data={...projected.data,h742Collisions:projected.collisions};
+    showMail(data.mail);
+    showDecisions(data);
+    document.getElementById('radar-link').href=MyDayH742.RADAR_URL;
+    mailLink.href=MyDayH742.MAIL_TEST_URL;
+    document.getElementById('radar-panel').hidden=areaFilter!=='AI Radar';
+    document.getElementById('task-content').hidden=areaFilter==='AI Radar';
+    document.getElementById('add-toggle').disabled=!!data.h742Collisions?.length;
     latest = data;
     state.textContent = new Date(data.date + 'T12:00:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
     // Until tasks are reconciled, the first one to check stands in as the main one.
     const visible = MyDaySections.forTab(data, 'all');
+    if(projected.collisions.length)state.textContent+=' · Есть конфликт ID; изменения заблокированы';
     const {urgent, tasks, review} = MyDaySections.splitUrgent(MyDaySections.inArea(visible.tasks, areaFilter), MyDaySections.inArea(visible.review, areaFilter), data.date);
     const main = document.getElementById('main');
     const urgentFirst = urgent.shift();
-    canArrange = data.canArrange === true;
+    canArrange = data.canArrange === true && !projected.collisions.length;
     // Every card that can change places, in the order it is shown.
     cards = [...(urgentFirst ? [urgentFirst] : []), ...urgent, ...tasks]
       .map(t => ({ id: t.id, urgent: !!MyDaySections.urgency(t, data.date) }));
     const first = urgentFirst || tasks.shift() || review.shift();
     main.hidden = !first;
     main.classList.toggle('urgent-card', !!urgentFirst);
-    delete main.dataset.id;
+    delete main.dataset.id;delete main.dataset.cardId;
     if (first) {
       const heading = urgentFirst ? urgentLabel(first, data.date) : el('small', 'Главное дело');
-      main.replaceChildren(heading);
+      main.replaceChildren(heading);main.dataset.cardId=first.id;
       if (first.status === 'Требует сверки') main.append(el('small', 'Требует сверки'));
       main.append(el('strong', first.title), details(first), taskActions(first));
+      if(MyDayH742.decisions({tasks:[first]}).items.length)main.append(el('small','Моё решение'));
       if (canArrange) {
         const tools = el('div');
         tools.className = 'card-tools';
@@ -362,7 +409,7 @@
     // Random request key avoids collision with agent-generated numbered T-IDs.
     requestId = 'T-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
     addPanel.reset();
-    addSection.value = areaFilter || 'Личное';
+    addSection.value = areaFilter === 'Работа и поиск' ? 'Работа' : areaFilter || 'Личное';
     addMessage.textContent = '';
     addPanel.hidden = false;
     addToggle.setAttribute('aria-expanded', 'true');
@@ -384,7 +431,7 @@
   }
   addPanel.onsubmit = e => {
     e.preventDefault();
-    if (saving || busy || !session.active() || !addTitle.value.trim()) return;
+    if (saving || busy || !session.active() || latest?.h742Collisions?.length || !addTitle.value.trim()) return;
     const task = { id: requestId, title: addTitle.value, section: addSection.value, priority: addPriority.value, due: addDue.value };
     setSaving(true);
     addMessage.textContent = 'Сохраняем…';
@@ -412,6 +459,11 @@
   let busy = false, client, flow = 0;
   function clearScreen(message) {
     session.clear();
+    decisionList.replaceChildren();decisionList.hidden=true;
+    decisionToggle.setAttribute('aria-expanded','false');
+    document.getElementById('decision-status').textContent='Не проверено';
+    document.getElementById('approval-status').textContent='Не проверено';
+    document.getElementById('radar-link').removeAttribute('href');mailLink.removeAttribute('href');
     flow++;
     latest = null;
     statsData = weekData = null;
