@@ -104,14 +104,14 @@
 
   // Everything adjustable lives under the gear button.
   const PREFS = 'bus-prefs';
-  window.busPrefs = { d3: true, line: false };
+  window.busPrefs = { d3: true, approach: true, ride: false };
   try { Object.assign(window.busPrefs, JSON.parse(localStorage.getItem(PREFS)) || {}); } catch (e) {}
   function toggleMenu() {
     const menu = $('menu');
     menu.hidden = !menu.hidden;
     $('settings').setAttribute('aria-expanded', String(!menu.hidden));
   }
-  for (const name of ['d3', 'line']) {
+  for (const name of ['d3', 'approach', 'ride']) {
     const box = $('pref-' + name);
     box.checked = !!window.busPrefs[name];
     box.onchange = () => {
@@ -154,7 +154,7 @@
     if (!found.home.length || !found.to.length || !found.from.length) { $('message').textContent = 'В расписании не нашлись нужные остановки.'; return; }
     if (!config?.key) return showSetup(config);
     // Footpaths for the walking line; without them the map simply shows no line.
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v3.19')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v3.20')).json(); } catch (e) {}
     const { cfg, api } = stubs(net, config);
     try { await window.runTrentoMap(cfg, api); }
     catch (e) { $('message').textContent = 'Карта не открылась: ' + e.message; $('message').hidden = false; $('settings').hidden = false; }

@@ -424,11 +424,11 @@ function stopEl(){
 }
 function marker(p,content,title){return new Marker({map,position:p,content,title})}
 function drawPlanned(points,c){
-  if(lineOff())return;
+  if(approachOff())return;
   lines.push(new Polyline({map,path:points,strokeColor:"#fff",strokeWeight:9,strokeOpacity:.8,clickable:false}));
   lines.push(new Polyline({map,path:points,strokeOpacity:0,clickable:false,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:c,scale:4},offset:"0",repeat:"14px"}]}));
 }
-function draw(points,c,confirmed,ride=false){if(lineOff())return;for(const [strokeColor,strokeWeight,strokeOpacity] of (ride?[["#fff",9,.95],[c,5,1]]:[["#fff",10,.95],[c,7,confirmed?1:.92]]))lines.push(new Polyline({map,path:points,strokeColor,strokeWeight,strokeOpacity,clickable:false}))}
+function draw(points,c,confirmed,ride=false){if(ride?rideOff():approachOff())return;for(const [strokeColor,strokeWeight,strokeOpacity] of (ride?[["#fff",9,.95],[c,5,1]]:[["#fff",10,.95],[c,7,confirmed?1:.92]]))lines.push(new Polyline({map,path:points,strokeColor,strokeWeight,strokeOpacity,clickable:false}))}
 function clearLines(){for(const l of lines)l.setMap(null);lines=[];trails=[]}
 let goal=s;
 function use(o){if(!o||s===o)return;s=o;rows=s.rows||[];routes=new Map(rows.map(r=>[norm(r[4]),String(r[1])]));numberRoutes=new Map();for(const [id,n] of routes){if(!numberRoutes.has(n))numberRoutes.set(n,[]);numberRoutes.get(n).push(id)}plannedCache={k:-1,v:[]};inferCache.clear()}
@@ -802,7 +802,8 @@ function glideStep(){
   trimTrails();
 }
 function tiltNow(){return globalThis.busPrefs&&!globalThis.busPrefs.d3?0:45}
-const lineOff=()=>!!globalThis.busPrefs&&!globalThis.busPrefs.line;
+const approachOff=()=>!!globalThis.busPrefs&&!globalThis.busPrefs.approach;
+const rideOff=()=>!!globalThis.busPrefs&&!globalThis.busPrefs.ride;
 function busMarker(v,pos,sel){
   let m=busMarkers.get(v.id);
   if(!m){
@@ -846,7 +847,7 @@ function render(){
   use(chosen?chosen.from:deps[0]?.from||goal);
   if(stopMarker){stopMarker.position={lat:s.lat,lng:s.lon};stopMarker.title=s.name}
   const ride=chosen?rideLine(chosen):null;
-  const fitSet=pts=>ride?pts.concat(ride):pts;
+  const fitSet=pts=>ride&&!(globalThis.busPrefs&&!globalThis.busPrefs.ride)?pts.concat(ride):pts;
   if(chosen)lastPopup=vehicleFor(chosen,vehicles)?.id||null;
   const visible=allVehicles.filter(v=>!v.hide||(chosen&&v.number===chosen.number));
   const matched=lastPopup?vehicles.find(v=>v.id===lastPopup):null;
@@ -859,7 +860,7 @@ function render(){
     if(sel&&!v.hide){
       route=routePart(motion?{...v,lat:motion.prev.lat,lng:motion.prev.lng}:v);
       if(!route.points&&chosen){const t=staticTrip(chosen.geometryTrip||chosen.matched?.trip||chosen.trip);if(t){const targets=t.stops.filter(st=>norm(st.id)===norm(s.id)&&st.sequence>=v.current);if(targets.length===1&&v.current!=null)route=routePart({...v,trip:t,targetSequence:targets[0].sequence,inferred:true})}}
-      if(route.points&&route.points.length>1&&route.length>10&&!v.stale){draw(route.points,color(v.number),v.confirmed&&!v.inferred);trail(v.id,route.points);approachDrawn=true;fitRoute(fitSet(route.points))}
+      if(route.points&&route.points.length>1&&route.length>10&&!v.stale){draw(route.points,color(v.number),v.confirmed&&!v.inferred);if(!approachOff())trail(v.id,route.points);approachDrawn=true;fitRoute(fitSet(route.points))}
       else{
         routeNote="Подъезд: "+(route.reason||"нет геометрии");
       }
@@ -883,7 +884,7 @@ function render(){
     panel.replaceChildren(el("div","popup",chosen?("Автобус №"+chosen.number+" · "+clock(chosen.eta)+" · "+(route?"Плановый маршрут до остановки, без текущего положения":"Нет подтверждённой геометрии рейса")):"Выбранный рейс больше не доступен"));
     const close=el("button","closeDetails","×");close.onclick=closePanel;panel.append(close);panel.hidden=!debugVisible;
   }
-  if(ride){draw(ride,color(chosen.number),!rideWhy,true);trail(lastPopup,ride);if(fitPending)fitRoute(ride)}
+  if(ride){draw(ride,color(chosen.number),!rideWhy,true);if(!rideOff())trail(lastPopup,ride);if(fitPending)fitRoute(ride)}
   else if(chosen&&rideWhy)routeNote=(routeNote?routeNote+" · ":"")+"поездка: "+rideWhy;
   paintDestination(ride);
   trimTrails();
