@@ -1,4 +1,4 @@
-const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path');
 const { build } = require('../tools/build-bus-data.js');
 const web = f => fs.readFileSync(path.join(__dirname, '..', 'web', f), 'utf8');
 
@@ -22,31 +22,8 @@ test('timetable is converted to the network the map reads', () => {
   assert.strictEqual(net.colors['7'].c, '008c80');
 });
 
-test('the map script runs with browser stand-ins and builds its page', async () => {
-  const net = build(sample()), context = { window: {}, console, setTimeout, clearTimeout };
-  vm.createContext(context);
-  vm.runInContext(web('bus-map.js'), context);
-  const files = { 'trento-transit-network.json': net, 'trento-transit-gtfs-v6.json': { fetched: net.fetched, calendar: net.calendar, stops: { C: { id: '1', lat: 46.06, lon: 11.13, name: 'Alfa', rows: [] } } } };
-  let page;
-  await new Promise((done, fail) => {
-    context.window.runTrentoMap({ homeIds: ['1'], rinkToIds: ['2'], rinkFromIds: ['2'] }, {
-      FileManager: { local: () => ({ documentsDirectory: () => '', joinPath: (a, b) => b, fileExists: p => p in files, readString: p => JSON.stringify(files[p]) }) },
-      Keychain: { contains: k => k === 'trento-google-maps-key', get: () => 'KEY', set() {} },
-      Alert: class { addAction() {} async presentAlert() { fail(new Error(this.message)); return -1; } },
-      Location: { setAccuracyToHundredMeters() {}, current: async () => ({ latitude: 46.06, longitude: 11.13 }) },
-      Timer: { schedule: (ms, r, run) => setTimeout(run, 5).unref() },
-      Request: class { async loadJSON() { return { entity: [] }; } },
-      WebView: class { async loadHTML(html, run) { page = { html, run }; done(); } present() { return new Promise(() => {}); } },
-      Safari: {}, Script: { complete() {} }, Pasteboard: {}, DocumentPicker: {}, args: { queryParameters: {} }
-    }).catch(fail);
-  });
-  assert.match(page.html, /id='departures'/);
-  assert.strictEqual(typeof page.run.page, 'function');
-  assert.strictEqual(page.run.data.stop.name, 'Alfa');
-});
-
 test('no API key is published', () => {
-  for (const f of ['bus-map.js', 'bus.js', 'bus.html']) assert.doesNotMatch(web(f), /AIza[0-9A-Za-z_-]{20}/, f);
+  for (const f of ['trip.js', 'planner.js', 'bus.html']) assert.doesNotMatch(web(f), /AIza[0-9A-Za-z_-]{20}/, f);
 });
 
 test('a stretch the route line misses is taken from the road; a good line is kept', async () => {

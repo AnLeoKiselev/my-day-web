@@ -576,7 +576,7 @@
       map?.setZoom(16);
     };
     // Fetched ahead: the phone allows copying only straight after a tap.
-    fetch('trento-reminder.js?v=v4.8.5').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
+    fetch('trento-reminder.js?v=v4.8.6').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
     $('menu-script').onclick = () => {
       navigator.clipboard?.writeText(script).then(
         () => alert('Скопировано. Откройте Scriptable, нажмите «+», вставьте и назовите скрипт Trento Reminder.'),
@@ -608,7 +608,7 @@
     if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.8.5')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.8.6')).json(); } catch (e) {}
     startMap(key);
     if (going) render(); else compute();
     locate(); refresh();

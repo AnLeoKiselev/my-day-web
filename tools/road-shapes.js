@@ -81,7 +81,7 @@ async function osrm(a, b) {
 module.exports = { fill };
 if (require.main === module) {
   const net = JSON.parse(fs.readFileSync(process.argv[2]));
-  // The stops of web/bus.js: home, the rink platform and the car park stops.
+  // The owner's usual stops: home, the rink platform and the car park stops.
   const wanted = new Set();
   net.stops.forEach((s, i) => { if (['352', '260', '3149'].includes(String(s[0])) || String(s[1]).toLowerCase().replace(/[^a-z0-9]/g, '').includes('parcheggioghiaie')) wanted.add(i); });
   fill(net, wanted, osrm).then(result => {
