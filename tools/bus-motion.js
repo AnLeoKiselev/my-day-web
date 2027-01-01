@@ -43,10 +43,44 @@ function glide(v){
       if(v.stopped||!ci)dur=3;
       g={key,ci,stopped:!!v.stopped,from,to,t0:time,dur:Math.max(1,dur)*1000};
     }
-    Object.assign(g,{path:track.path,along:track.along,prev:track.prev,key});
+    Object.assign(g,{lo:track.lo,path:track.path,along:track.along,prev:track.prev,key});
     glides.set(v.id,g);
     return {point:glidePoint(g,glided(g,time)),prev:g.prev};
   }catch(e){glides.delete(v.id);return null}
+}
+// The part of a line the bus has already driven is cut off, so the line starts at the dot.
+let trails=[];
+function trail(id,points){
+  if(id==null)return;
+  const parts=lines.slice(-2),g=glides.get(id);
+  // Just after a stop change the dot can still be short of where the line begins: join them.
+  if(g){
+    const d=glided(g,Date.now()),start=glidePoint(g,g.lo);
+    if(d<g.lo-5&&meters(points[0],start)<60){
+      points=[glidePoint(g,d),...g.path.filter((x,i)=>g.along[i]>d&&g.along[i]<g.lo),...points];
+      for(const line of parts)line.setPath(points);
+    }
+  }
+  trails.push({id,points,parts,at:0});
+}
+function trimTrails(){
+  for(const t of trails){
+    const g=glides.get(t.id);if(!g)continue;
+    const p=glidePoint(g,glided(g,Date.now())),k=Math.cos(p.lat*Math.PI/180);
+    let best=null,ahead=0;
+    // Only look a short way ahead, so a route that comes back along the same street is not cut early.
+    for(let i=t.at;i<t.points.length-1&&ahead<=400;i++){
+      const a=t.points[i],b=t.points[i+1],dx=(b.lng-a.lng)*k,dy=b.lat-a.lat,l=dx*dx+dy*dy;
+      const f=l?Math.max(0,Math.min(1,((p.lng-a.lng)*k*dx+(p.lat-a.lat)*dy)/l)):0;
+      const q={lat:a.lat+dy*f,lng:a.lng+(b.lng-a.lng)*f},off=meters(p,q);
+      if(!best||off<best.off)best={i,q,off,f};
+      ahead+=meters(a,b);
+    }
+    if(!best||best.off>40||(!t.at&&!best.i&&!best.f))continue;
+    t.at=best.i;
+    const rest=[best.q,...t.points.slice(best.i+1)];
+    for(const line of t.parts)line.setPath(rest);
+  }
 }
 function glideStep(){
   if(document.hidden)return;
@@ -57,4 +91,5 @@ function glideStep(){
     if(g.shown!=null&&Math.abs(d-g.shown)<.5)continue;
     g.shown=d;m.position=glidePoint(g,d);
   }
+  trimTrails();
 }
