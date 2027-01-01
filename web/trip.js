@@ -162,7 +162,7 @@
   const vehicle = tripId => (vehicleFeed?.entity || []).map(e => e.vehicle).find(v => v?.trip?.trip_id === tripId && v.position && now() - Number(v.timestamp || vehicleFeed.header?.timestamp || 0) < 180);
   function busNote(leg) {
     if (now() >= leg.depart) return '';
-    if (vehicle(leg.tripId)) return 'автобус на карте, позиция расчётная';
+    if (vehicle(leg.feedId || leg.tripId)) return 'автобус на карте, позиция расчётная';
     if (now() < leg.start) return 'рейс начнётся в ' + clock(leg.start) + ', автобуса на карте пока нет';
     return 'положения этого автобуса сейчас нет';
   }
@@ -370,7 +370,7 @@
         if (prefs.ride) { line(ride, { strokeColor: '#fff', strokeWeight: 9 }); line(ride, { strokeColor: color(l.number), strokeWeight: 5 }); }
         ride.forEach(p => bounds.extend(p));
         // Only the buses of this trip are shown: no strangers of the same line.
-        const bus = vehicle(l.tripId);
+        const bus = vehicle(l.feedId || l.tripId);
         if (i === 0 && prefs.approach && l.approach.length > 1 && now() < l.depart) {
           // From the stop the bus is heading to (when known), otherwise the last few stops before ours.
           const near = bus ? l.approach.findIndex(s => net.stops[s][0] === bus.stop_id) : -1;
@@ -514,7 +514,7 @@
       map?.setZoom(16);
     };
     // Fetched ahead: the phone allows copying only straight after a tap.
-    fetch('trento-reminder.js?v=v4.5').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
+    fetch('trento-reminder.js?v=v4.6').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
     $('menu-script').onclick = () => {
       navigator.clipboard?.writeText(script).then(
         () => alert('Скопировано. Откройте Scriptable, нажмите «+», вставьте и назовите скрипт Trento Reminder.'),
@@ -546,7 +546,7 @@
     if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.5')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.6')).json(); } catch (e) {}
     startMap(key);
     if (going) render(); else compute();
     locate(); refresh();

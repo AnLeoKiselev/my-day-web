@@ -76,3 +76,20 @@ test('a missed bus is noticed only when the position shows it', () => {
   assert.equal(missed(net, o, depart + 120, null), -1);
   assert.equal(missed(net, o, depart - 60, { lat: 45.99, lon: 11.0 }), 0);
 });
+
+test('a delay is shown when the feed uses its own trip number', () => {
+  const o0 = plan(net, at(0), at(2), now).options[0], route = net.trips.find(t => t[6] === o0.legs[0].tripId)[7];
+  const feed = { header: { timestamp: now }, entity: [{ id: '1', trip_update: { trip: { trip_id: 'other', route_id: route },
+    stop_time_update: [{ stop_id: 'a', departure: { time: o0.legs[0].depart + 120, delay: 120 } }] } }] };
+  const leg = plan(net, at(0), at(2), now, predictions(feed, now)).options[0].legs[0];
+  assert.equal(leg.depart, o0.legs[0].depart + 120);
+  assert.equal(leg.live, true);
+  assert.equal(leg.feedId, 'other');
+});
+
+test('a delay given only in seconds is used', () => {
+  const o0 = plan(net, at(0), at(2), now).options[0];
+  const feed = { header: { timestamp: now }, entity: [{ id: '1', trip_update: { trip: { trip_id: o0.legs[0].tripId },
+    stop_time_update: [{ stop_id: 'a', departure: { delay: 120 } }] } }] };
+  assert.equal(plan(net, at(0), at(2), now, predictions(feed, now)).options[0].legs[0].depart, o0.legs[0].depart + 120);
+});
