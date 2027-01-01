@@ -245,11 +245,6 @@ body:has(#view-bus:not([hidden])) #views svg { display: none; }
 .decision-item { display:grid;gap:6px;border-top:1px solid var(--edge);padding:10px 0;overflow-wrap:anywhere; }
 .decision-item button,#radar-link { min-height:44px; }
 #radar-link { display:inline-flex;align-items:center; }
-.area { min-height:44px;max-width:min(142px,43vw);white-space:normal;line-height:1.15;text-align:center;padding:4px 8px; }
-.area span { overflow-wrap:anywhere; }
-.area:nth-child(2) { left:94%; }
-.area:nth-child(4) { left:6%; }
-#ring { --d:min(240px,59vw); }
 #task-content[hidden],#radar-panel[hidden],#decision-list[hidden] {display:none;}
 #ring-note {max-width:124px;margin-inline:auto;line-height:1.2}
 #ring-note small {display:block;margin:4px 0 0;font-size:12px}

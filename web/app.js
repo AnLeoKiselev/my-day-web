@@ -200,7 +200,8 @@
       chip.append(icon);
       if (area.name === 'AI Radar' || !known) chip.append(el('b', '—'));
       else if (area.total) chip.append(el('b', area.percent + '%'));
-      chip.append(el('span', area.name));
+      const label = area.name === 'Работа и поиск' ? 'Работа' : area.name;
+      chip.append(el('span', label));
       chip.setAttribute('aria-label', area.name + ': ' + (area.name === 'AI Radar' || !known ? 'неизвестно' : area.total ? 'сделано ' + area.closed + ' из ' + area.total : 'срочного нет') + '. Показать только этот раздел');
       chip.setAttribute('aria-pressed', String(areaFilter === area.name));
       chip.dataset.area = area.name;
