@@ -424,10 +424,11 @@ function stopEl(){
 }
 function marker(p,content,title){return new Marker({map,position:p,content,title})}
 function drawPlanned(points,c){
+  if(lineOff())return;
   lines.push(new Polyline({map,path:points,strokeColor:"#fff",strokeWeight:9,strokeOpacity:.8,clickable:false}));
   lines.push(new Polyline({map,path:points,strokeOpacity:0,clickable:false,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:c,scale:4},offset:"0",repeat:"14px"}]}));
 }
-function draw(points,c,confirmed,ride=false){for(const [strokeColor,strokeWeight,strokeOpacity] of (ride?[["#fff",9,.95],[c,5,1]]:[["#fff",10,.95],[c,7,confirmed?1:.92]]))lines.push(new Polyline({map,path:points,strokeColor,strokeWeight,strokeOpacity,clickable:false}))}
+function draw(points,c,confirmed,ride=false){if(lineOff())return;for(const [strokeColor,strokeWeight,strokeOpacity] of (ride?[["#fff",9,.95],[c,5,1]]:[["#fff",10,.95],[c,7,confirmed?1:.92]]))lines.push(new Polyline({map,path:points,strokeColor,strokeWeight,strokeOpacity,clickable:false}))}
 function clearLines(){for(const l of lines)l.setMap(null);lines=[];trails=[]}
 let goal=s;
 function use(o){if(!o||s===o)return;s=o;rows=s.rows||[];routes=new Map(rows.map(r=>[norm(r[4]),String(r[1])]));numberRoutes=new Map();for(const [id,n] of routes){if(!numberRoutes.has(n))numberRoutes.set(n,[]);numberRoutes.get(n).push(id)}plannedCache={k:-1,v:[]};inferCache.clear()}
@@ -531,8 +532,8 @@ function fitRoute(points){
   google.maps.event.addListenerOnce(map,"idle",()=>{
     if(epoch!==fitEpoch)return;
     const z=map.getZoom();
-    if(Number.isFinite(z))map.moveCamera({zoom:Math.max(1,z-.65),tilt:45,heading:0});
-    else map.setTilt(45);
+    if(Number.isFinite(z))map.moveCamera({zoom:Math.max(1,z-.65),tilt:tiltNow(),heading:0});
+    else map.setTilt(tiltNow());
   });
   map.fitBounds(bounds,{top:70,bottom:45,left:35,right:35});
 }
@@ -630,6 +631,7 @@ function setStop(key){
     if(stopMarker)stopMarker.map=null;
     const showMap=()=>{$("map").style.opacity="1"};google.maps.event.addListenerOnce(map,"tilesloaded",()=>setTimeout(showMap,150));setTimeout(showMap,4000);
     stopMarker=marker({lat:s.lat,lng:s.lon},stopEl(),s.name);
+    window.busApply=()=>{map.setTilt(tiltNow());render()};
     map.panTo({lat:s.lat,lng:s.lon});map.setZoom(16);
     fitPending=false;
     paintMe();
@@ -799,6 +801,8 @@ function glideStep(){
   }
   trimTrails();
 }
+function tiltNow(){return globalThis.busPrefs&&!globalThis.busPrefs.d3?0:45}
+const lineOff=()=>!!globalThis.busPrefs&&!globalThis.busPrefs.line;
 function busMarker(v,pos,sel){
   let m=busMarkers.get(v.id);
   if(!m){
@@ -985,8 +989,9 @@ window.initMap=async()=>{
     const maps=await google.maps.importLibrary("maps"),lib=await google.maps.importLibrary("marker");
     Marker=lib.AdvancedMarkerElement;Polyline=maps.Polyline;
     $("map").style.opacity="1";
-    map=new maps.Map($("map"),{center:{lat:s.lat,lng:s.lon},zoom:16,tilt:45,heading:0,tiltInteractionEnabled:false,renderingType:google.maps.RenderingType.VECTOR,mapId:data.mapId||"DEMO_MAP_ID",mapTypeId:"roadmap",gestureHandling:"greedy",streetViewControl:false,fullscreenControl:false,mapTypeControl:false});
+    map=new maps.Map($("map"),{center:{lat:s.lat,lng:s.lon},zoom:16,tilt:tiltNow(),heading:0,tiltInteractionEnabled:false,renderingType:google.maps.RenderingType.VECTOR,mapId:data.mapId||"DEMO_MAP_ID",mapTypeId:"roadmap",gestureHandling:"greedy",streetViewControl:false,fullscreenControl:false,mapTypeControl:false});
     stopMarker=marker({lat:s.lat,lng:s.lon},stopEl(),s.name);
+    window.busApply=()=>{map.setTilt(tiltNow());render()};
     paintMe();startGeo();map.addListener("heading_changed",queuePaint);$("compass").onclick=enableCompass;
 
     document.addEventListener("visibilitychange",()=>{if(document.hidden)stopTimers();else{refresh();startTimers()}});

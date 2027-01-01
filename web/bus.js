@@ -67,7 +67,7 @@
             $('settings').hidden = false;
             // The list, then the map; the walking link and the settings button sit on the map.
             $('app').append($('mapbox'));
-            $('mapbox').append($('walk'), $('settings'));
+            $('mapbox').append($('walk'), $('settings'), $('menu'));
             run.page(JSON.parse(JSON.stringify(run.data)));
             const google = document.createElement('script');
             google.async = true;
@@ -90,6 +90,7 @@
     $('message').hidden = true;
     $('root').hidden = true;
     $('settings').hidden = true;
+    $('menu').hidden = true;
     $('setup').hidden = false;
     $('setup-message').textContent = '';
     $('cfg-key').value = config?.key || '';
@@ -100,6 +101,31 @@
       location.reload();
     };
   }
+
+  // Everything adjustable lives under the gear button.
+  const PREFS = 'bus-prefs';
+  window.busPrefs = { d3: true, line: false };
+  try { Object.assign(window.busPrefs, JSON.parse(localStorage.getItem(PREFS)) || {}); } catch (e) {}
+  function toggleMenu() {
+    const menu = $('menu');
+    menu.hidden = !menu.hidden;
+    $('settings').setAttribute('aria-expanded', String(!menu.hidden));
+  }
+  for (const name of ['d3', 'line']) {
+    const box = $('pref-' + name);
+    box.checked = !!window.busPrefs[name];
+    box.onchange = () => {
+      window.busPrefs[name] = box.checked;
+      try { localStorage.setItem(PREFS, JSON.stringify(window.busPrefs)); } catch (e) {}
+      window.busApply?.();
+    };
+  }
+  // The compass needs a tap on the phone to be allowed, so it is a button rather than a remembered switch.
+  $('menu-compass').onclick = () => {
+    $('compass')?.click();
+    setTimeout(() => { $('menu-compass').textContent = ($('compass')?.textContent || '🧭').replace('🧭', 'Компас:').trim(); }, 600);
+  };
+  $('menu-key').onclick = () => { $('menu').hidden = true; showSetup(load()); };
 
   // Walking route and map credit open outside: inside this frame they would be blocked.
   document.addEventListener('click', event => {
@@ -123,12 +149,12 @@
       net = await response.json();
     } catch (e) { $('message').textContent = 'Расписание не загрузилось. Откройте вкладку ещё раз.'; return; }
     const config = load();
-    $('settings').onclick = () => showSetup(load());
+    $('settings').onclick = () => ($('mapbox') ? toggleMenu() : showSetup(load()));
     const found = stopsOf(net);
     if (!found.home.length || !found.to.length || !found.from.length) { $('message').textContent = 'В расписании не нашлись нужные остановки.'; return; }
     if (!config?.key) return showSetup(config);
     // Footpaths for the walking line; without them the map simply shows no line.
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v3.18')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v3.19')).json(); } catch (e) {}
     const { cfg, api } = stubs(net, config);
     try { await window.runTrentoMap(cfg, api); }
     catch (e) { $('message').textContent = 'Карта не открылась: ' + e.message; $('message').hidden = false; $('settings').hidden = false; }
