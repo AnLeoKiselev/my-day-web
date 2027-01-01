@@ -15,7 +15,7 @@
   const custom = read(PLACES, []).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
 
   let net, map, libs, position = null, gps = 'wait', dest = null, result = { options: [], walkOnly: null }, selected = null, going = false;
-  let startedAt = null, mini = false, tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
+  let picked = null, script = '', startedAt = null, mini = false, tripFeed = null, vehicleFeed = null, drawn = [], markers = [], fitted = '', places = [], token = null, googleSearch = true, wake = null;
 
   const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
   const now = () => Date.now() / 1000;
@@ -39,7 +39,8 @@
     if (!net || !dest) return;
     result = Planner.plan(net, origin(), dest, now(), Planner.predictions(tripFeed, now()));
     // While travelling the chosen trip stays, even after the bus has left the first stop.
-    const same = result.options.find(o => o.key === selected?.key) || result.options.find(o => o.legs[0].tripId === selected?.legs[0].tripId);
+    const wanted = going ? selected : picked;
+    const same = result.options.find(o => o.key === wanted?.key) || result.options.find(o => o.legs[0].tripId === wanted?.legs[0].tripId);
     if (!going) selected = same || result.options[0] || null;
     else if (same) selected = same;
     else if (selected) Planner.retime(net, selected, Planner.predictions(tripFeed, now()));
@@ -79,7 +80,7 @@
   }
 
   function setDestination(place) {
-    leaveTrip(); dest = place; selected = null;
+    leaveTrip(); dest = place; selected = null; picked = null;
     $('q').value = ''; $('results').hidden = true;
     chips(); compute();
   }
@@ -186,6 +187,18 @@
     return card;
   }
 
+  // A web page cannot ring later by itself: Scriptable schedules the notification, three minutes ahead of leaving.
+  function bell(o) {
+    const when = o.leave - 180;
+    if (when < now() + 30) return null;
+    const text = 'Выйти в ' + clock(o.leave) + ': автобус ' + o.legs[0].number + ' в ' + clock(o.legs[0].depart) + ' от ' + stopName(o.legs[0].from);
+    const link = el('a', 'bell', '🔔 ' + clock(when));
+    link.href = 'scriptable:///run/' + encodeURIComponent('Trento Reminder') + '?at=' + Math.round(when) + '&text=' + encodeURIComponent(text);
+    link.target = '_top';
+    link.setAttribute('aria-label', 'Напомнить о выходе в ' + clock(when));
+    return link;
+  }
+
   function renderPlan(sheet) {
     if (!dest) { sheet.append(el('p', 'muted', 'Выберите место сверху или нажмите точку на карте.')); return; }
     const o = selected;
@@ -202,14 +215,17 @@
     if (result.walkOnly && result.walkOnly.sec < 1500) sheet.append(el('div', 'muted', 'Или целиком пешком: ' + minutes(result.walkOnly.sec) + ' мин'));
     const go = el('button', 'go', 'Поехали'); go.type = 'button';
     go.onclick = () => { going = true; startedAt = position; fitted = ''; stayAwake(); keep(); render(); };
-    sheet.append(go);
+    const actions = el('div', 'actions'), ring = bell(o);
+    actions.append(go);
+    if (ring) actions.append(ring);
+    sheet.append(actions);
     const others = result.options.filter(x => x.key !== o.key);
     if (others.length) {
       const list = el('div', 'others');
       for (const x of others) {
         const b = el('button'); b.type = 'button';
         b.append(...x.legs.map(l => badge(l.number)), el('span', '', 'выйти в ' + clock(x.leave)), el('span', '', span(x) + ' · на месте ' + clock(x.arrive)));
-        b.onclick = () => { selected = x; fitted = ''; render(); };
+        b.onclick = () => { selected = picked = x; fitted = ''; render(); };
         list.append(b);
       }
       sheet.append(list);
@@ -224,6 +240,8 @@
     title.append(el('strong', '', dest.name), el('div', 'muted', 'прибытие в ' + clock(o.arrive) + ' · в пути ' + span(o) + ' · ' + source(o)));
     head.append(title, close);
     sheet.append(head, stepCard(o));
+    const ring = bell(o);
+    if (ring) sheet.append(ring);
     const step = (time, title, note, until, line) => {
       const row = el('div', 'step' + (now() > until ? ' done' : '')), body = el('div'), head = el('strong', '', title);
       if (line) head.append(' ', badge(line));
@@ -476,6 +494,13 @@
       map?.panTo({ lat: position.lat, lng: position.lon });
       map?.setZoom(16);
     };
+    // Fetched ahead: the phone allows copying only straight after a tap.
+    fetch('trento-reminder.js?v=v4.4').then(r => r.ok ? r.text() : '').then(text => { script = text; }, () => {});
+    $('menu-script').onclick = () => {
+      navigator.clipboard?.writeText(script).then(
+        () => alert('Скопировано. Откройте Scriptable, нажмите «+», вставьте и назовите скрипт Trento Reminder.'),
+        () => alert('Не получилось скопировать.'));
+    };
     $('menu-key').onclick = () => { $('menu').hidden = true; setup(); };
   }
 
@@ -502,7 +527,7 @@
     if (!resume()) dest = Object.assign({ auto: true }, places.find(p => p.id === 'rink') || CENTER);
     settings(); swipes(); chips();
     $('q').oninput = () => { clearTimeout(searchTimer); $('menu').hidden = true; searchTimer = setTimeout(search, 300); };
-    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.3')).json(); } catch (e) {}
+    try { window.busWalk = await (await fetch('bus-walk.json?v=v4.4')).json(); } catch (e) {}
     startMap(key);
     if (going) render(); else compute();
     locate(); refresh();
