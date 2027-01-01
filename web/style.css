@@ -234,3 +234,26 @@ body:has(#view-bus:not([hidden])) #views button { min-height: 34px; }
 body:has(#view-bus:not([hidden])) #views svg { display: none; }
 #view-bus:not([hidden]) { flex: 1; min-height: 0; }
 #view-bus iframe { height: 100%; min-height: 0; border: 0; border-radius: 0; background: #06130f; }
+
+/* H74.2: top decision/mail banners and compact four-sector layout. */
+.h742-banner { display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;margin:0 0 8px;padding:5px 8px 5px 14px;border:1px solid var(--edge);border-radius:18px;background:var(--glass); }
+.h742-banner>div { min-width:0;overflow-wrap:anywhere; }
+.h742-banner strong { display:block;font-size:15px; }
+.h742-banner small { margin:0;font-size:12px; }
+.h742-banner button { min-height:44px;min-width:76px;color:var(--accent);flex:none; }
+#decision-list,#radar-panel { padding:14px;margin-bottom:12px; }
+.decision-item { display:grid;gap:6px;border-top:1px solid var(--edge);padding:10px 0;overflow-wrap:anywhere; }
+.decision-item button,#radar-link { min-height:44px; }
+#radar-link { display:inline-flex;align-items:center; }
+.area { min-height:44px;max-width:min(142px,43vw);white-space:normal;line-height:1.15;text-align:center;padding:4px 8px; }
+.area span { overflow-wrap:anywhere; }
+.area:nth-child(2) { left:94%; }
+.area:nth-child(4) { left:6%; }
+#ring { --d:min(240px,59vw); }
+#task-content[hidden],#radar-panel[hidden],#decision-list[hidden] {display:none;}
+#ring-note {max-width:124px;margin-inline:auto;line-height:1.2}
+#ring-note small {display:block;margin:4px 0 0;font-size:12px}
+.area[data-area="Работа и поиск"] svg {color:#5c9dff}
+.area[data-area="AI Radar"] svg {color:#ff5cb0}
+#all-areas {display:block;min-height:44px;margin:0 auto 8px;padding:5px 16px;color:var(--accent)}
+#all-areas[aria-pressed="true"] {text-decoration:underline}
