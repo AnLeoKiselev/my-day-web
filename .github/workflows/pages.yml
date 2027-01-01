@@ -18,10 +18,11 @@ jobs:
       - run: node --test test/*.test.js
       - run: |
           mkdir -p dist
-          cp web/index.html web/style.css web/app.js web/sections.js web/report.js web/portal.js web/api.js web/config.js web/manifest.webmanifest web/bus.html web/bus.css web/bus-theme.css web/bus.js web/bus-map.js web/bus-walk.js web/bus-walk.json web/bus-classic.html web/planner.js web/trip.js web/trip.css web/trento-reminder.js dist/
+          cp web/index.html web/style.css web/app.js web/sections.js web/h742.js web/report.js web/portal.js web/api.js web/config.js web/manifest.webmanifest web/bus.html web/bus.css web/bus-theme.css web/bus.js web/bus-map.js web/bus-walk.js web/bus-walk.json web/bus-classic.html web/planner.js web/trip.js web/trip.css web/trento-reminder.js dist/
           base64 -d assets/icon-192.png.b64 > dist/icon-192.png
           base64 -d assets/icon-512.png.b64 > dist/icon-512.png
           touch dist/.nojekyll
+          node tools/verify-pages.mjs dist
           # Public timetable for the bus map. A failed download must not block the rest of the site.
           for url in https://www.trentinotrasporti.it/opendata/google_transit_urbano_tte.zip https://proxy.busone.app/trentino/gtfs.zip; do
             curl --fail --location --retry 2 --max-time 90 -o /tmp/gtfs.zip "$url" && unzip -oq /tmp/gtfs.zip -d /tmp/gtfs && node tools/build-bus-data.js /tmp/gtfs dist/bus-net.json && break
